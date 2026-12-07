@@ -1,0 +1,20 @@
+# 构建上下文里不该出现的东西
+.git
+.github
+.venv
+.idea
+.env
+.env.*
+!.env.example
+data
+*.db
+*.sqlite
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.DS_Store
+docs
+tests
+*.md
+!README.md

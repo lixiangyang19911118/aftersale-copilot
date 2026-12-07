@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# 同一个分支连续推送时，取消上一次还在跑的，省额度也省等待
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test · py${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 覆盖声明的最低版本和当前主力版本，中间的没必要重复跑
+        python: ["3.11", "3.13"]
+    env:
+      # 测试与自检强制走剧本模型：不联网、不花钱、结果可复现
+      MOCK: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install ruff
+          pip install --no-deps -e .
+
+      - name: 静态检查
+        run: ruff check .
+
+      - name: 自检（离线，不调模型）
+        run: python -m aftersale_copilot selftest
+
+      - name: 单元测试
+        run: python -m pytest -q
+
+  docker:
+    name: docker · build & smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: 构建镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: aftersale-copilot:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # 镜像能 build 不代表能起。这里真的拉起来打两个接口：
+      # /health 验存活，/tickets 验一条工单能走完（MOCK 模式，202 或 200 都算通）
+      - name: 冒烟测试
+        run: |
+          set -euo pipefail
+          docker run -d --name smoke -p 8011:8011 -e MOCK=1 aftersale-copilot:ci
+          trap 'docker logs smoke || true; docker rm -f smoke || true' EXIT
+
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8011/health >/dev/null 2>&1; then
+              echo "服务已就绪（第 ${i} 次探活）"
+              break
+            fi
+            sleep 1
+          done
+
+          echo "--- /health ---"
+          curl -fsS http://127.0.0.1:8011/health
+
+          echo "--- POST /tickets ---"
+          code=$(curl -sS -o /tmp/ticket.json -w '%{http_code}' \
+            -X POST http://127.0.0.1:8011/tickets \
+            -H 'Content-Type: application/json' \
+            -d '{"question":"A1001 签收 12 天了，想退货","order_id":"A1001"}')
+          cat /tmp/ticket.json
+          echo
+          # 202 = 已受理待审批，200 = 已处理完，两者都合法；其它一律失败
+          case "$code" in
+            200|202) echo "状态码 $code ✓" ;;
+            *) echo "状态码 $code ✗"; exit 1 ;;
+          esac
+
+          python - <<'PY'
+          import json, sys
+          d = json.load(open("/tmp/ticket.json"))
+          for k in ("thread_id", "status", "decision", "refund_amount"):
+              assert k in d, f"响应缺少字段 {k}"
+          print("字段完整 ✓", d["status"], d["decision"], d["refund_amount"])
+          PY

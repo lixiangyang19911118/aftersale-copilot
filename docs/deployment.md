@@ -16,6 +16,32 @@ uvicorn aftersale_copilot.api.app:app --host 0.0.0.0 --port 8011 --workers 1
 
 **`--workers` 必须是 1。** 原因见下一节。
 
+### 1.1 容器化
+
+```bash
+docker build -t aftersale-copilot .
+docker run --rm -p 8011:8011 --env-file .env -v "$PWD/data:/app/data" aftersale-copilot
+```
+
+镜像里有四个约束，每个都对应一个真实的坑：
+
+| 约束 | 不加会怎样 |
+|---|---|
+| `--host 0.0.0.0` | CLI 默认 `127.0.0.1`，容器内监听回环，宿主机连不上 |
+| `-v .../data:/app/data` | sqlite 在容器内，容器一删挂起的工单全丢 |
+| 非 root（uid 10001） | 容器逃逸时直接是 root |
+| `--env-file` 而不是 `ENV` | key 写进镜像层，`docker history` 能看到 |
+
+`--workers` 仍然是 1，容器不改变这个结论：锁是进程内的，多 worker 就是多把锁。
+
+### 1.2 CI 验证了什么
+
+`.github/workflows/ci.yml`：`ruff` → `selftest` → `pytest`（Python 3.11 / 3.13 双版本），
+另一个 job 构建镜像后真的拉起来打 `/health` 和 `POST /tickets`。
+
+全部在 `MOCK=1` 下跑，不联网不花钱。**CI 保证的是"流程和契约没坏"，不是"模型判断准"**——
+后者要真 key，属于本地 `eval` 的职责。这两件事混在一起，CI 就会变慢变贵还不稳。
+
 ## 2. 并发与持久化
 
 当前用 `SqliteSaver` + 一把进程内 `threading.Lock`：
@@ -102,4 +128,4 @@ saver = PostgresSaver.from_conn_string(os.environ["CHECKPOINT_DSN"])
 - 用户体系与权限
 - 多租户隔离
 - 灰度与 A/B（评估是离线跑的，不是线上分流）
-- 前端（只有 `/docs` 的交互文档）
+- K8s 编排与自动扩缩容（镜像给了，编排属于平台的事）

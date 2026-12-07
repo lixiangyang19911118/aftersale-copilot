@@ -1,5 +1,9 @@
 # 售后工单 Copilot
 
+[![CI](https://github.com/lixiangyang19911118/aftersale-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/lixiangyang19911118/aftersale-copilot/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.11%20%7C%203.13-blue)](https://github.com/lixiangyang19911118/aftersale-copilot/blob/main/pyproject.toml)
+[![License](https://img.shields.io/badge/license-MIT-green)](https://github.com/lixiangyang19911118/aftersale-copilot/blob/main/pyproject.toml)
+
 一个能真正处理退款工单的 Agent：**并行取证 → 代码算钱 → 模型判断 → 人工审批闸门**。
 用 LangGraph 编排，把"模型不该做的事"从模型手里拿走，只留它真正擅长的那一件。
 
@@ -122,8 +126,36 @@ python -m aftersale_copilot serve --port 8011
 # 打开 http://127.0.0.1:8011/ 就是聊天界面
 ```
 
-没有 key 也能跑：`MOCK` 未设置且没有 `OPENAI_API_KEY` 时，自动降级成剧本模型，
-流程、状态、审批、多轮记忆全都能验，只有"判断质量"验不了。
+没有 key 也能跑：`MOCK` 未设置且没有 `OPENAI_API_KEY` 时，自动降级成替身模型
+（`mock.RuleEchoModel`）——它按规则基线作答，结论随订单变化，所以
+流程、状态、审批、多轮记忆全都能验。**但它的结论恒等于规则基线，分数没有意义**，
+`eval` 在 MOCK 下会直接跳过 llm oracle，不会拿它当结论。
+
+### 4.1 用 Docker 跑
+
+```bash
+docker build -t aftersale-copilot .
+docker run --rm -p 8011:8011 -e MOCK=1 aftersale-copilot        # 离线演示
+# 接真模型：把 key 传进容器，不要写进镜像
+docker run --rm -p 8011:8011 --env-file .env -v "$PWD/data:/app/data" aftersale-copilot
+```
+
+`-v $PWD/data:/app/data` 是**挂载 sqlite checkpoint**，不挂的话容器一删，挂起的工单就没了。
+
+镜像的三个约束是有意的：非 root（uid 10001）运行、`HEALTHCHECK` 打 `/health`、`CMD` 显式传
+`--host 0.0.0.0`（CLI 默认监听 `127.0.0.1`，容器外连不上）。
+
+### 4.2 CI 做什么
+
+`.github/workflows/ci.yml` 两个 job：
+
+| job | 内容 |
+|---|---|
+| `test` | Python 3.11 与 3.13 双版本：`ruff check` → `selftest` 六组 → `pytest` 51 例 |
+| `docker` | 构建镜像，真的跑起来打 `/health` 和 `POST /tickets`，校验响应字段 |
+
+全部在 `MOCK=1` 下运行——**不联网、不花钱**，所以 PR 可以放心跑。
+CI 只验证"流程和契约没坏"，不验证"模型判断准不准"；后者要真 key，属于本地 `eval` 的事。
 
 ## 5. 接口
 
@@ -196,6 +228,8 @@ tests/             pytest：策略、工具、图、检索、接口
 frontend/          聊天界面（index.html + assets/），由 API 同源托管
 docs/              架构细节、评估方法、部署与生产化差距
 data/              运行时产物（sqlite、索引），已 gitignore
+Dockerfile         非 root 镜像 + HEALTHCHECK
+.github/workflows  CI：ruff / selftest / pytest（双版本）+ 镜像构建冒烟
 ```
 
 ## 8. 已知局限
