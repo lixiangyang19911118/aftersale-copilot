@@ -23,10 +23,12 @@ from . import config
 
 def _model_or_die(purpose: str):
     if config.mock_enabled():
-        print(f"[{purpose}] 需要真实模型，但当前走的是剧本模型（MOCK）。")
-        print(f"  打开 {config.ENV_PATH}，填好 OPENAI_API_KEY / OPENAI_BASE_URL / MODEL_NAME，把 MOCK 改成 0。")
-        print("  只想看流程不调模型的话，加 --decider rule 走规则基线。")
-        raise SystemExit(2)
+        # 以前这里是直接退出，理由是"没有真模型跑了也没意义"。
+        # 但 MOCK 模式下 get_model 现在返回按规则基线作答的替身，
+        # 整条链路（取证 → 算钱 → 判断 → 闸门）都能走通，只是结论不代表模型能力。
+        # 对刚 clone 下来、还没配 key 的人来说，能跑通比跑不了有用。
+        print(f"[{purpose}] 剧本模型：按规则基线作答，只验流程，不代表模型能力。")
+        print("  要看真实判断：在 .env 填 OPENAI_API_KEY 并把 MOCK 改成 0。")
     return config.get_model(step=purpose)
 
 

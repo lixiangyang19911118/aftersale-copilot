@@ -186,7 +186,15 @@ def main() -> int:
 
     print(f"  BASE_URL     {os.getenv('OPENAI_BASE_URL', '').strip() or '(官方默认)'}")
     print(f"  API_KEY      {_mask(os.getenv('OPENAI_API_KEY', '').strip())}")
-    print(f"  MOCK         {'开启（剧本模型，结果不代表真实模型能力）' if mock_enabled() else '关闭'}")
+    print(f"  MOCK         {'开启（替身模型，结果不代表真实模型能力）' if mock_enabled() else '关闭'}")
+
+    if mock_enabled():
+        # 三个探针验的是"这个模型会不会调工具、能不能多步取证"。
+        # MOCK 模式下压根没有模型，跑出来的结论是假的，不如直接说清楚。
+        print("\n跳过：MOCK 模式下没有真实模型可检查。")
+        print("  在 .env 里填好 OPENAI_API_KEY 并把 MOCK 改成 0，再跑一次。")
+        print("=" * 66)
+        return 2
 
     model = get_model(step="check")
     results: list[bool] = []

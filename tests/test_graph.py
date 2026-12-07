@@ -101,3 +101,36 @@ def test_threads_are_isolated(thread: str) -> None:
     g = _graph("auto")
     st = ask(g, "订单 A1001 签收 12 天", thread)
     assert st["refund_amount"] == 209.3
+
+
+def test_mock_model_is_usable_by_the_graph() -> None:
+    """MOCK 模式下 get_model 必须能真的驱动整张图。
+
+    这条守的是一个真实踩过的坑：`llm.get_model` 里写着
+    `from .mock import build_mock`，而 mock.py 里没有这个函数。
+    结果 `MOCK=1` 起的服务第一次 POST /tickets 就是 500，
+    而 selftest 全绿——因为它直接用 `mock.scripted(...)` 绕过了 get_model。
+    教训：替身模型必须从**真实入口**（get_model）验一次，不能只验它自己。
+    """
+    from aftersale_copilot import config
+    from aftersale_copilot.policy import parse_decision, rule_decision
+    from aftersale_copilot.tools import ORDERS
+
+    assert config.mock_enabled(), "本用例依赖 conftest 里的 MOCK=1"
+
+    model = config.get_model(step="test")
+    raw = model.invoke("订单 A1001 签收 12 天了，想退货").content
+    decision, reason = parse_decision(raw)
+
+    assert decision == rule_decision(ORDERS["A1001"])
+    assert reason, "reason 不能为空，否则审批人看不到依据"
+
+
+def test_mock_model_escalates_when_no_order_id() -> None:
+    """上下文里没有订单号时不能瞎猜，按 fail-safe 转人工。"""
+    from aftersale_copilot import config
+    from aftersale_copilot.policy import parse_decision
+
+    model = config.get_model(step="test")
+    decision, _ = parse_decision(model.invoke("我想退款").content)
+    assert decision == "escalate"
