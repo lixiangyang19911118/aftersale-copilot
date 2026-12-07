@@ -17,7 +17,13 @@ build/
 .ruff_cache/
 
 # 本地配置与密钥
+# .env 里有真实的 OPENAI_API_KEY，只留在本机。仓库里只放 .env.example。
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.*
 
 # 编辑器
 .idea/
