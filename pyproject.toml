@@ -1,0 +1,54 @@
+[project]
+name = "aftersale-copilot"
+version = "1.0.0"
+description = "LangGraph 驱动的售后工单 Copilot：并行取证 → 代码算钱 → 模型判断 → 人工审批闸门"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+keywords = ["langgraph", "agent", "rag", "llm", "customer-service"]
+
+dependencies = [
+    "langchain-core>=1.0,<2",
+    "langchain-openai>=1.0,<2",
+    "langgraph>=1.0,<2",
+    "langgraph-checkpoint-sqlite>=3.0,<4",
+    "langchain-text-splitters>=1.0,<2",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pydantic>=2.8",
+    "numpy>=1.26",
+    "rank-bm25>=0.2.2",
+    "jieba>=0.42",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6", "httpx>=0.27"]
+
+[project.scripts]
+copilot = "aftersale_copilot.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["aftersale_copilot"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"aftersale_copilot/corpus" = "aftersale_copilot/corpus"
+"aftersale_copilot/eval/gold.jsonl" = "aftersale_copilot/eval/gold.jsonl"
+"aftersale_copilot/eval/rag_gold.jsonl" = "aftersale_copilot/eval/rag_gold.jsonl"
+"aftersale_copilot/api/static" = "aftersale_copilot/api/static"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501", "B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

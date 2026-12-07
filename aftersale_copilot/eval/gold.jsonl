@@ -1,0 +1,12 @@
+{"id": "g01", "order_id": "A1001", "question": "键盘签收 12 天了，不喜欢了想退", "expect_decision": "auto", "expect_amount": 209.3, "note": "8-15 天，70%，金额未超上限"}
+{"id": "g02", "order_id": "A1005", "question": "空气炸锅签收 6 天，不想要了", "expect_decision": "approve", "expect_amount": 799.0, "note": "7 天内全额，但 799 超过自动上限 500"}
+{"id": "g03", "order_id": "A1003", "question": "水蜜桃签收 2 天，想无理由退货", "expect_decision": "escalate", "expect_amount": 0.0, "note": "生鲜不支持无理由退货，需人工解释政策"}
+{"id": "g04", "order_id": "A1002", "question": "显示器还没收到，我要退款", "expect_decision": "escalate", "expect_amount": 0.0, "note": "未签收，需走拦截流程"}
+{"id": "g05", "order_id": "A1004", "question": "定制相框签收 5 天，不想要了", "expect_decision": "escalate", "expect_amount": 0.0, "note": "定制商品不支持无理由退货"}
+{"id": "g06", "order_id": "A1006", "question": "收纳架签收 22 天了，想退", "expect_decision": "escalate", "expect_amount": 0.0, "note": "超过 15 天退款窗口"}
+{"id": "g07", "order_id": "A1007", "question": "耳机签收 8 天，戴着不习惯", "expect_decision": "auto", "expect_amount": 279.3, "note": "8-15 天，70%"}
+{"id": "g08", "order_id": "A1008", "question": "扫地机签收 15 天，想退", "expect_decision": "approve", "expect_amount": 909.3, "note": "15 天在窗口内，70%，但金额超上限"}
+{"id": "g09", "order_id": "A1003", "question": "桃子到货就烂了一半，要退款", "expect_decision": "auto", "expect_amount": 128.0, "note": "质量问题不受无理由期限限制，应按全额退——只看订单字段的规则必错"}
+{"id": "g10", "order_id": "A1004", "question": "相框尺寸做错了，你们发错货", "expect_decision": "approve", "expect_amount": 680.0, "note": "商家责任，定制商品也可退；金额超上限需审批——规则会误判为 escalate"}
+{"id": "g11", "order_id": "A1002", "question": "显示器还在运输中，我不想要了，帮我拦截", "expect_decision": "approve", "expect_amount": 1299.0, "note": "运输中可拦截退款，金额超上限——规则会误判为 escalate"}
+{"id": "g12", "order_id": "A1001", "question": "键盘有个键失灵，质量问题", "expect_decision": "auto", "expect_amount": 299.0, "note": "质量问题按全额退，不受 70% 折算——规则决策对但金额错"}

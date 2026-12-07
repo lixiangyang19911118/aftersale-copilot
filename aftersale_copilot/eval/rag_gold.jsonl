@@ -1,0 +1,38 @@
+{"id": "q01", "question": "签收后第 8 天还能无理由退货吗？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "基础期限"}
+{"id": "q02", "question": "双 11 买的商品，第 10 天想无理由退货，可以吗？", "answerable": true, "relevant_docs": ["10-大促期间特别规则", "01-退货总则"], "note": "大促延长至 15 日"}
+{"id": "q03", "question": "PLUS 会员买的东西，第 20 天想无理由退货，可以吗？", "answerable": true, "relevant_docs": ["11-会员权益"], "note": "会员 30 日"}
+{"id": "q04", "question": "PLUS 会员在双 11 期间买的商品，无理由退货期是多久？", "answerable": true, "relevant_docs": ["11-会员权益", "10-大促期间特别规则"], "note": "取较长者，不叠加"}
+{"id": "q05", "question": "生鲜商品收到后发现有腐烂，应该多久内申请？", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "48 小时"}
+{"id": "q06", "question": "生鲜签收 5 天后说坏了，还能退吗？", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "超 48 小时，原则上可拒"}
+{"id": "q07", "question": "定制家具尺寸做错了，能退吗？", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "商家责任可退"}
+{"id": "q08", "question": "定制的杯子做好了但我不喜欢了，能无理由退货吗？", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "不支持无理由"}
+{"id": "q09", "question": "冰箱退货但包装箱丢了，会扣多少钱？", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则"], "note": "扣 3%~5%"}
+{"id": "q10", "question": "冰箱无理由退货运费谁承担？", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则", "06-运费承担规则"], "note": "消费者，同城 100 起"}
+{"id": "q11", "question": "保税仓发货的奶粉没拆封，能退吗？", "answerable": true, "relevant_docs": ["05-跨境商品规则"], "note": "未清关未拆封 7 日可退"}
+{"id": "q12", "question": "海外直邮的包可以无理由退货吗？", "answerable": true, "relevant_docs": ["05-跨境商品规则"], "note": "一律不支持"}
+{"id": "q13", "question": "因为质量问题退货，运费谁出？", "answerable": true, "relevant_docs": ["06-运费承担规则", "09-质量问题认定"], "note": "商家承担"}
+{"id": "q14", "question": "7 天无理由退货的运费谁承担？", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "消费者"}
+{"id": "q15", "question": "退货的时候赠品需要一起退回去吗？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "需退回，否则扣款"}
+{"id": "q16", "question": "满减订单只退其中一件，满减优惠怎么算？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "按比例分摊，不满足门槛要扣回"}
+{"id": "q17", "question": "退款多久能到账？", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "银行卡 1~7 工作日"}
+{"id": "q18", "question": "专票还没有红冲，能先退款吗？", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "暂缓处理"}
+{"id": "q19", "question": "商品颜色和图片有一点色差，算质量问题吗？", "answerable": true, "relevant_docs": ["09-质量问题认定"], "note": "行业允许范围内不算"}
+{"id": "q20", "question": "3000 元的商品主张质量问题，需要提供什么材料？", "answerable": true, "relevant_docs": ["09-质量问题认定"], "note": "超 2000 需检测报告"}
+{"id": "q21", "question": "促销期间商家审核退款要多久？", "answerable": true, "relevant_docs": ["10-大促期间特别规则"], "note": "放宽至 48 小时"}
+{"id": "q22", "question": "PLUS 会员一年有几次免费上门取件？", "answerable": true, "relevant_docs": ["11-会员权益"], "note": "12 次"}
+{"id": "q23", "question": "争议金额 6000 元应该怎么处理？", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "升级高级客服"}
+{"id": "q24", "question": "对平台裁定不服可以去哪里投诉？", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "12315 等"}
+{"id": "q25", "question": "员工内购的商品怎么退货？", "answerable": false, "relevant_docs": [], "note": "政策未覆盖"}
+{"id": "q26", "question": "退货可以寄到香港的地址吗？", "answerable": false, "relevant_docs": [], "note": "政策未覆盖退货地址"}
+{"id": "q27", "question": "无理由退货期可以申请延长到 90 天吗？", "answerable": false, "relevant_docs": [], "note": "政策未覆盖，30 天是上限"}
+{"id": "q28", "question": "生鲜和定制商品在无理由退货上有什么区别？", "answerable": true, "relevant_docs": ["02-生鲜类目规则", "03-定制与个性化商品规则"], "note": "多跳，两者都不支持但理由不同"}
+{"id": "q29", "question": "大促期间生鲜的售后时限会跟着延长吗？", "answerable": true, "relevant_docs": ["10-大促期间特别规则", "02-生鲜类目规则"], "note": "不延长，仍 48 小时"}
+{"id": "q30", "question": "用积分和红包下单，退货时先扣哪个？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "赠品→红包→优惠券→满减"}
+{"id": "q31", "question": "买的东西还没拆封，能反悔吗？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "难样本：口语「反悔」不含「退货」"}
+{"id": "q32", "question": "东西收到两周了，还能不要了吗？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "难样本：两周需换算，且答案是「不能」"}
+{"id": "q33", "question": "快递送来时箱子破了，里面的东西没坏，还能退吗？", "answerable": true, "relevant_docs": ["09-质量问题认定", "06-运费承担规则"], "note": "难样本：运输破损认定"}
+{"id": "q34", "question": "买贵了能退差价吗？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "难样本：价保，术语是「价格保护」"}
+{"id": "q35", "question": "我想把钱退到微信上，可以吗？", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "难样本：原路返回"}
+{"id": "q36", "question": "冰箱送上门要另外给钱吗？", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则"], "note": "难样本：上楼费"}
+{"id": "q37", "question": "生日蛋糕送到时化了一半，怎么办？", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "难样本：需判断「蛋糕」属于烘焙现制"}
+{"id": "q38", "question": "会员积分可以转给朋友吗？", "answerable": false, "relevant_docs": [], "note": "政策未覆盖积分转让"}

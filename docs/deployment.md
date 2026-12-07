@@ -1,0 +1,105 @@
+# 部署与生产化差距
+
+## 1. 三种运行形态
+
+| 形态 | 命令 | 用途 |
+|---|---|---|
+| 自检 | `python -m aftersale_copilot selftest` | CI / 改完代码先跑，离线、免费 |
+| 单条 | `python -m aftersale_copilot run "..."` | 本地调试，看 trace 与 token |
+| 服务 | `python -m aftersale_copilot serve --port 8011` | 给工单系统调用，`/docs` 有交互文档 |
+
+服务形态建议用进程管理器托管，不要用 `--reload`：
+
+```bash
+uvicorn aftersale_copilot.api.app:app --host 0.0.0.0 --port 8011 --workers 1
+```
+
+**`--workers` 必须是 1。** 原因见下一节。
+
+## 2. 并发与持久化
+
+当前用 `SqliteSaver` + 一把进程内 `threading.Lock`：
+
+- SQLite 同一时刻只允许一个写者，而 LangGraph 每执行一个节点就要落一个 checkpoint。
+  两个请求并发时会在 `database is locked` 上互相等，所以用一把大锁把整张图的执行串起来。
+- 这把锁只在**单进程**内有效。多 worker / 多实例必须换 `PostgresSaver`：
+
+```python
+from langgraph.checkpoint.postgres import PostgresSaver
+saver = PostgresSaver.from_conn_string(os.environ["CHECKPOINT_DSN"])
+```
+
+`graph.build_graph(checkpointer=...)` 本来就是入参，换存储不动图结构——这是当初那个设计的回报。
+
+- 运行时产物都在 `data/`（可用 `COPILOT_DATA_DIR` 覆盖）：
+  - `checkpoints.db`：挂起的图 + 多轮历史
+  - `tickets.db`：工单索引表（thread_id → 元数据、状态）
+- `tickets.db` 只存索引，金额和理由在图状态里。列表页要显示审批金额时回查一次 state。
+  几十条量级可以接受，上量后应把这些字段冗余进表。
+
+## 3. 错误码翻译
+
+模型侧的错误不能直接冒成 500。`api/app.py::_explain` 把上游异常翻成可执行的一句话：
+
+| 上游 | 返回 | 文案 |
+|---|---|---|
+| 402 / insufficient balance | 503 | 模型账户余额不足（402），充值后重试 |
+| 401 / invalid_api_key | 503 | 模型鉴权失败（401），检查 `.env` 里的 `OPENAI_API_KEY` |
+| 429 / rate limit | 503 | 模型限流（429），稍后重试 |
+| timeout | 503 | 模型响应超时，可重试 |
+
+另外 `llm.get_model` 在缺 key 时是 `print` + `sys.exit(1)`——那在 CLI 里是对的，
+在 web 进程里等于整个服务死掉。`api/deps.py::_load_model` 把它翻译成 `RuntimeError`，
+路由层再转 503：模型不可用是**运行时状态**，不是启动失败。
+
+业务侧状态码：
+
+| 场景 | 状态码 |
+|---|---|
+| 挂起等审批 | 202 |
+| 跑完 | 200 |
+| 工单不存在 | 404 |
+| 重复审批 / 状态不是 pending | 409 |
+| 请求体枚举非法 | 422 |
+
+## 4. 监控点
+
+`state["trace"]` 是一份天然的审计日志，每条含 `node / status / detail`：
+
+```
+1. intake         [ok] order_id=A1005
+2. fetch_order    [ok] 空气炸锅 799.0 元
+3. search_policy  [ok] 命中 3 条，top=01-退货总则#退款时限
+4. quote          [ok] 签收 6 天，按 全额 核算，可退 799.0 元
+5. decide         [ok] llm → approve（规则基线 approve）
+6. gate           [ok] 人工审批：approve
+7. settle         [ok] 工单 T-A1005：...
+```
+
+建议采集三个指标：
+
+| 指标 | 来源 | 为什么看它 |
+|---|---|---|
+| 转人工率 | `decision == escalate` 占比 | 直接等于"自动化率 = 1 − 转人工率" |
+| token / 单 | `state["tokens"]` | 成本；并行两支的用量靠 `operator.add` 才能算对 |
+| 挂起时长 | 202 到 approve 的时间差 | 审批队列积压的先行指标 |
+
+## 5. 上线前的 checklist
+
+- [ ] `.env` 里 `MOCK` 显式设为 `0`，避免"没 key 自动降级成剧本模型"把演示当生产
+- [ ] `COPILOT_AUTO_LIMIT` 与业务确认（默认 500 元）
+- [ ] checkpointer 换成 Postgres，`--workers` 才能 >1
+- [ ] 网关层加鉴权与限流（本服务不做）
+- [ ] 订单接口换成真实工单系统，加超时与降级（当前是 8 条内存数据）
+- [ ] 知识库加版本与变更审核：政策改了必须重新 `rag build`，否则检索的是旧条款
+- [ ] 用 `python -m aftersale_copilot doctor` 在目标环境跑一次模型准入
+- [ ] 接日志与告警：`trace` 落盘，`escalate` 率突增要报警
+
+## 6. 明确不做的事
+
+这份代码定位是"单机可运行的完整实现"，以下都不在范围内，写在这里避免误读：
+
+- 用户体系与权限
+- 多租户隔离
+- 灰度与 A/B（评估是离线跑的，不是线上分流）
+- 前端（只有 `/docs` 的交互文档）

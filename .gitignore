@@ -1,0 +1,25 @@
+# 运行时产物
+data/
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# 本地配置与密钥
+.env
+
+# 编辑器
+.idea/
+.vscode/
+.DS_Store
