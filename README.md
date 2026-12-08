@@ -135,10 +135,11 @@ python -m aftersale_copilot serve --port 8011
 
 ### 4.1 用 Docker 跑
 
-已发布到 Docker Hub：`lixiangyang1991/aftersale-copilot`（**只有 arm64/linux**，x86 机器请自己 build）。
+已发布到 Docker Hub：`lixiangyang1991/aftersale-copilot`，`amd64` / `arm64` 双平台，
+版本号跟着 git tag 走（见 [4.3](#43-发一个版本)）。
 
 ```bash
-# 1) 直接拉现成的（Apple Silicon / arm64 服务器）
+# 1) 直接拉现成的（x86 服务器 / Apple Silicon 都行）
 docker run --rm -p 8011:8011 -e MOCK=1 lixiangyang1991/aftersale-copilot:latest
 
 # 2) 或者自己构建
@@ -148,6 +149,9 @@ docker run --rm -p 8011:8011 -e MOCK=1 aftersale-copilot        # 离线演示
 docker run --rm -p 8011:8011 --env-file .env -v "$PWD/data:/app/data" aftersale-copilot
 ```
 
+> 当前 `latest` 是本机 arm64 单平台构建推送的；配好 `DOCKERHUB_TOKEN` 打一次 tag 后，
+> 会被 CI 覆盖成双平台的 OCI index，同一个 tag 在两种架构上都能拉。
+
 `-v $PWD/data:/app/data` 是**挂载 sqlite checkpoint**，不挂的话容器一删，挂起的工单就没了。
 
 镜像的三个约束是有意的：非 root（uid 10001）运行、`HEALTHCHECK` 打 `/health`、`CMD` 显式传
@@ -155,15 +159,29 @@ docker run --rm -p 8011:8011 --env-file .env -v "$PWD/data:/app/data" aftersale-
 
 ### 4.2 CI 做什么
 
-`.github/workflows/ci.yml` 两个 job：
+`.github/workflows/ci.yml` 三个 job：
 
 | job | 内容 |
 |---|---|
 | `test` | Python 3.11 与 3.13 双版本：`ruff check` → `selftest` 六组 → `pytest` 51 例 |
 | `docker` | 构建镜像，真的跑起来打 `/health` 和 `POST /tickets`，校验响应字段 |
+| `release` | **仅 tag 触发**：上面两个 job 全绿才推 Docker Hub，`amd64`+`arm64` 一起推 |
 
 全部在 `MOCK=1` 下运行——**不联网、不花钱**，所以 PR 可以放心跑。
 CI 只验证"流程和契约没坏"，不验证"模型判断准不准"；后者要真 key，属于本地 `eval` 的事。
+
+### 4.3 发一个版本
+
+```bash
+git tag -a v1.0.0 -m "release v1.0.0"
+git push origin v1.0.0
+```
+
+tag 推上去之后：`test` → `docker` → `release`，全程没人碰命令行。
+产出 `1.0.0` / `1.0` / `1` / `latest` 四个 tag，镜像摘要写在 Actions 的 job summary 里。
+
+版本号只在 tag 上写一次，Docker tag 由 `docker/metadata-action` 从 git tag 推导——
+手写版本号是发布事故最常见的来源，所以这里干脆不留手写的位置。
 
 ## 5. 接口
 
@@ -237,7 +255,7 @@ frontend/          聊天界面（index.html + assets/），由 API 同源托管
 docs/              架构细节、评估方法、部署与生产化差距
 data/              运行时产物（sqlite、索引），已 gitignore
 Dockerfile         非 root 镜像 + HEALTHCHECK
-.github/workflows  CI：ruff / selftest / pytest（双版本）+ 镜像构建冒烟
+.github/workflows  CI：ruff / selftest / pytest（双版本）+ 镜像冒烟 + tag 自动发布
 ```
 
 ## 8. 已知局限

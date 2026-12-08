@@ -58,6 +58,61 @@ sdist，musl 上装不了。为了 150MB 在 Dockerfile 里塞绕过硬依赖的
 全部在 `MOCK=1` 下跑，不联网不花钱。**CI 保证的是"流程和契约没坏"，不是"模型判断准"**——
 后者要真 key，属于本地 `eval` 的职责。这两件事混在一起，CI 就会变慢变贵还不稳。
 
+### 1.3 发布：tag 即发布
+
+手动 `docker build && docker push` 和 CI 推镜像，区别不在"能不能推"，而在**推出去之前有没有证据**。
+`release` job 的证据是 upstream 的两个 job：
+
+```
+git push origin v1.0.0
+        │
+        ├─ test    ruff → selftest → pytest(3.11 / 3.13)   ─┐
+        ├─ docker  build → 起容器 → /health + POST /tickets ─┤
+        │                                                    │ needs
+        └─ release ────────────────────────────────────────◄─┘
+             仅 refs/tags/v*，QEMU 起 arm64 → 推 amd64 + arm64
+```
+
+**一次性配置**（只做一次）：Docker Hub → Account settings → Personal access tokens →
+Generate，权限选 **Read & Write**；把它存进仓库 `Settings → Secrets and variables → Actions`
+的名字 `DOCKERHUB_TOKEN`。用户名不单独配——它和镜像名同源，写死在 workflow 里。
+
+**发布**：
+
+```bash
+git tag -a v1.0.0 -m "release v1.0.0"
+git push origin v1.0.0
+```
+
+一个 tag 产出四个镜像 tag，全部由 `docker/metadata-action` 从 git tag 推导：
+
+| git tag | Docker tag | 谁会用 |
+|---|---|---|
+| `v1.0.0` | `1.0.0` | 生产：锁死版本，永远可复现 |
+| `v1.0.0` | `1.0` | 拿 patch 修复，不吃 minor 的破坏性变更 |
+| `v1.0.0` | `1` | 大版本内自动跟进 |
+| `v1.0.0` | `latest` | demo、README、面试演示 |
+
+`v1.1.0-rc1` 这类预发布只出 `1.1.0-rc1`，**不抢 `latest`**——`latest` 必须始终指向能放心跑的那个。
+
+**为什么多平台**：ubuntu runner 是 amd64 原生构建；arm64 靠 `setup-qemu-action` 翻译，
+整条链路慢 3~5 倍但没有 arm 机器也绕不开。推完是一个 OCI index，同一个 tag 两种架构各取所需。
+代价是 `docker push` 要传两套层，第一次约 200MB 上行（后续靠 `type=gha` 缓存）。
+
+**两个 job 的 cache scope 是分开的**（`docker` 用 `ci`、`release` 用 `release`）。
+tag push 时两个 job 并行，共用同一个 gha cache scope 会有一个 `reserve` 失败——
+失败不致命，但会让日志里多一条看不懂的红字。分池比事后解释便宜。
+
+**发布失败对照**：
+
+| 现象 | 原因 |
+|---|---|
+| `缺少 DOCKERHUB_TOKEN` | secret 没配，或配在了 Environment 而不是 Repository |
+| `unauthorized: incorrect username or password` | token 建成了 Read-only，或复制时带了空格 |
+| `tag is needed when pushing to registry` | tag 不是 `vX.Y.Z` 形式，semver 规则一条都没匹配上 |
+| `exec format error` | 拉了 amd64 镜像跑在 arm 上（或反之），说明那次构建是单平台的 |
+| release 一直 pending | `test` 或 `docker` 挂了——**这是设计**，测试不过就不该有镜像出去 |
+
 ## 2. 并发与持久化
 
 当前用 `SqliteSaver` + 一把进程内 `threading.Lock`：
