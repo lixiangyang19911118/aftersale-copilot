@@ -135,7 +135,13 @@ python -m aftersale_copilot serve --port 8011
 
 ### 4.1 用 Docker 跑
 
+已发布到 Docker Hub：`lixiangyang1991/aftersale-copilot`（**只有 arm64/linux**，x86 机器请自己 build）。
+
 ```bash
+# 1) 直接拉现成的（Apple Silicon / arm64 服务器）
+docker run --rm -p 8011:8011 -e MOCK=1 lixiangyang1991/aftersale-copilot:latest
+
+# 2) 或者自己构建
 docker build -t aftersale-copilot .
 docker run --rm -p 8011:8011 -e MOCK=1 aftersale-copilot        # 离线演示
 # 接真模型：把 key 传进容器，不要写进镜像
