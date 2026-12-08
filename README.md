@@ -111,7 +111,9 @@ BM25 靠词面匹配，`桃子` 对不上 `生鲜`，偶尔召不回正确文档
 ```bash
 # 1) 装依赖（Python 3.11+）
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt       # 只跑服务
+# 要跑测试/静态检查的话装这份（含 pytest / ruff）
+# pip install -r requirements-dev.txt
 
 # 2) 自检：不需要 key，剧本模型，几秒跑完
 python -m aftersale_copilot selftest

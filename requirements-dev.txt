@@ -1,0 +1,7 @@
+# 开发/CI 依赖：本地与 GitHub Actions 用这一份
+# 生产镜像不用它（见 Dockerfile），所以 pytest 不会进镜像。
+-r requirements.txt
+
+pytest>=8.0
+httpx>=0.27
+ruff>=0.6

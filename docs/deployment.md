@@ -34,6 +34,22 @@ docker run --rm -p 8011:8011 --env-file .env -v "$PWD/data:/app/data" aftersale-
 
 `--workers` 仍然是 1，容器不改变这个结论：锁是进程内的，多 worker 就是多把锁。
 
+**镜像体积约 518MB**，构成很干净：`python:3.12-slim` 底子 205MB + 依赖 228MB。
+依赖里 `numpy` 65MB、`jieba` 42MB、`openai` 30MB、`zstandard` 22MB，没有一项能删，
+去掉任何一个都是砍功能。**体积由依赖决定，不是由 Dockerfile 技巧决定。**
+
+能省的三处都做了，合计 17MB（约 3%）：
+
+| 做法 | 省 | 附带好处 |
+|---|---|---|
+| 拆出 `requirements-dev.txt`，pytest 不进生产镜像 | 7MB | 生产镜像里没有测试框架 |
+| 装完 `pip uninstall -y pip` | 7MB | 容器被拿到也少一个装包工具 |
+| 裁掉 stdlib 的 `test` / `idlelib` / `tkinter` / `lib2to3` | 5MB | — |
+
+换 alpine 能再省约 150MB，**试过，走不通**：`langgraph-checkpoint-sqlite` 3.x 硬依赖
+`sqlite-vec`，而 `sqlite-vec` 只发 manylinux / macos 轮子，既没有 musllinux 版也没有
+sdist，musl 上装不了。为了 150MB 在 Dockerfile 里塞绕过硬依赖的 hack，不值得。
+
 ### 1.2 CI 验证了什么
 
 `.github/workflows/ci.yml`：`ruff` → `selftest` → `pytest`（Python 3.11 / 3.13 双版本），
