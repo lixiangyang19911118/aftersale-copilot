@@ -88,6 +88,31 @@ def test_reject_carries_human_reason(client: TestClient) -> None:
     assert "已拆封" in body["final"]
 
 
+def test_order_id_is_backfilled_from_the_question(client: TestClient) -> None:
+    """不填订单号、靠句子识别时，接口必须把它带回来。
+
+    否则前端 syncOrder 拿到空串——"订单号可以留空，系统会从您的话里识别"
+    这句文案就只存在于提示语里，界面上依然显示"未绑定订单"。
+    """
+    body = client.post("/tickets", json={"question": "A1007 耳机签收 8 天想退"}).json()
+    assert body["order_id"] == "A1007"
+
+
+def test_stale_binding_loses_to_the_recognised_order(client: TestClient) -> None:
+    """传进来的订单号和这句话里认出来的不一致时，以**认出来的**为准。
+
+    真实场景：上一单识别出 A1001，前端把它回填进订单框；用户接着问 A1005，
+    请求里就带着 A1001，而 intake 从话里认出 A1005 并据此做了决策。
+    这时如果响应还报 A1001，界面就是"A1005 的退款 · 订单 A1001"——
+    数字对、标签错，比整条都错更难发现。
+    """
+    body = client.post(
+        "/tickets", json={"question": "A1005 空气炸锅不想要了", "order_id": "A1001"}
+    ).json()
+    assert body["order_id"] == "A1005"
+    assert body["pending"]["payload"]["order_id"] == "A1005"
+
+
 def test_unknown_ticket_returns_404(client: TestClient) -> None:
     assert client.get("/tickets/tk-notexist").status_code == 404
 

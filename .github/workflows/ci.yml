@@ -113,6 +113,29 @@ jobs:
           print("字段完整 ✓", d["status"], d["decision"], d["refund_amount"])
           PY
 
+          # SSE 必须在容器里也验一遍：它依赖的是"服务端不等响应结束就开始写"，
+          # 而容器里的 uvicorn / 网络栈和本地不一定一样（缓冲区、超时、代理）。
+          # 只看 pytest 绿是不够的——测试客户端会把整个响应体读完再交给你。
+          echo "--- SSE: POST /tickets (Accept: text/event-stream) ---"
+          curl -sS -N --max-time 30 \
+            -X POST http://127.0.0.1:8011/tickets \
+            -H 'Content-Type: application/json' \
+            -H 'Accept: text/event-stream' \
+            -d '{"question":"A1005 空气炸锅不想要了","order_id":"A1005"}' > /tmp/stream.sse
+          head -6 /tmp/stream.sse
+          grep -q '^event: stage' /tmp/stream.sse   || { echo "缺少 stage 事件"; exit 1; }
+          grep -q '^event: pending' /tmp/stream.sse || { echo "缺少 pending 事件"; exit 1; }
+          grep -q '^event: final' /tmp/stream.sse   || { echo "缺少 final 事件"; exit 1; }
+          echo "事件序列 stage → pending → final ✓"
+
+          echo "--- SSE: GET /tickets/stream 首帧快照 ---"
+          # 队列流不会自己结束，`--max-time` 到点返回 28 是预期的，用 || true 吞掉
+          curl -sS -N --max-time 3 http://127.0.0.1:8011/tickets/stream > /tmp/queue.sse || true
+          head -2 /tmp/queue.sse
+          grep -q '^event: queue' /tmp/queue.sse || { echo "队列流没有首帧"; exit 1; }
+          grep -q 'A1005' /tmp/queue.sse         || { echo "首帧里没有刚挂起的那张单"; exit 1; }
+          echo "队列流首帧带上刚挂起的工单 ✓"
+
   # ── 发布：只在 v* tag 上跑，且 test / docker 必须全绿 ──────────────────────────
   # 手动推镜像和 CI 推镜像的区别不在"能不能推"，而在"推出去之前有没有证据"。
   # 这里的证据就是 upstream 的两个 job：ruff + selftest + pytest(3.11/3.13) + 容器冒烟。

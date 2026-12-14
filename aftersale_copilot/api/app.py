@@ -12,16 +12,20 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from ..graph import ask, pending_interrupt, resume, thread_config
-from . import deps
-from .schemas import ApprovalIn, PendingInfo, TicketIn, TicketOut
+from .. import bus
+from ..graph import ask, resume, thread_config
+from . import common, deps
+from .schemas import ApprovalIn, TicketIn, TicketOut
+from .stream import queue_events as stream_events_queue
+from .stream import stream as stream_events
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 # 聊天前端在仓库根的 frontend/，不打包进 python 包——它是独立可部署的静态资源。
@@ -92,46 +96,24 @@ def _graph():
         raise HTTPException(status_code=503, detail=str(e)) from e
 
 
-def _explain(err: Exception) -> str:
-    """把上游异常翻译成运维看得懂的一句话。
+def _pending(thread_id: str) -> common.PendingInfo | None:
+    return common.pending_info(_graph(), thread_id)
 
-    直接把 openai 的原始异常抛给调用方，对方只会看到一大段 JSON；
-    而 402 / 401 / 429 这三种的处理动作完全不同，必须分开说。
+
+def _out(thread_id: str, state: dict, status: str, pending: common.PendingInfo | None) -> TicketOut:
+    return common.to_out(thread_id, state, status, pending)
+
+
+def _wants_stream(request: Request) -> bool:
+    """按 Accept 协商响应格式。
+
+    判据必须是 `in`，不能是 `==`：浏览器的 Accept 是一长串带 q 值的列表
+    （`text/event-stream, text/html, */*;q=0.8`），等号比对一个都不会命中。
+    反过来 curl / httpx / CI 默认发的是 `*/*`，所以它们仍然拿到 JSON ——
+    这条协商存在的意义就是**不破坏已有调用方**。
     """
-    text = str(err)
-    low = text.lower()
-    if "402" in text or "insufficient" in low or "balance" in low:
-        return "模型账户余额不足（402），充值后重试"
-    if "401" in text or "invalid_api_key" in low or "unauthorized" in low:
-        return "模型鉴权失败（401），检查 .env 里的 OPENAI_API_KEY"
-    if "429" in text or "rate limit" in low:
-        return "模型限流（429），稍后重试"
-    if "timeout" in low:
-        return "模型响应超时，可重试"
-    return f"执行失败：{text[:200]}"
+    return "text/event-stream" in request.headers.get("accept", "").lower()
 
-
-def _pending(thread_id: str) -> PendingInfo | None:
-    info = pending_interrupt(_graph(), thread_id)
-    if not info:
-        return None
-    return PendingInfo(node=info["node"], payload=info["value"])
-
-
-def _out(thread_id: str, state: dict, status: str, pending: PendingInfo | None) -> TicketOut:
-    row = deps.get_ticket(thread_id) or {}
-    return TicketOut(
-        thread_id=thread_id,
-        status=status,
-        question=row.get("question", ""),
-        order_id=row.get("order_id", ""),
-        decision=state.get("decision"),
-        rule_decision=state.get("rule_decision"),
-        refund_amount=state.get("refund_amount"),
-        reason=state.get("reason") or "",
-        final=state.get("final"),
-        pending=pending,
-    )
 
 
 # --------------------------------------------------------------------------
@@ -147,25 +129,47 @@ def health() -> dict:
         "decider": deps.config.DECIDER,
         "checkpointer": "sqlite",
         "data_dir": str(deps.DATA_DIR),
+        "queue_subscribers": bus.subscriber_count(),
     }
 
 
 @app.post("/tickets", response_model=TicketOut)
-def create_ticket(req: TicketIn, response: Response) -> TicketOut:
+def create_ticket(req: TicketIn, request: Request, response: Response) -> Any:
     """提交工单。
 
     thread_id 由**服务端**生成，不接受客户端传入——否则两个人传同一个 id，
     会话就串了，审批人还会看到别人的单子。
+
+    两种响应格式，由 Accept 协商：
+
+        默认                      → 一次性的 TicketOut，202 表示挂起待审批
+        Accept: text/event-stream → 节点级进度流，最后一个 final 事件才是结果
+
+    流式那条分支拿不到 202：200 在第一个字节发出时就定了。所以"挂起"这件事
+    改由 `pending` 事件表达，最终状态在 `final` 里。**同一个业务状态，在两种
+    传输方式下必须有两种表达方式，硬套一套只会两边都别扭。**
     """
     graph = _graph()
     thread_id = f"tk-{uuid4().hex[:12]}"
     deps.create_ticket(thread_id, req.question, req.order_id)
 
+    if _wants_stream(request):
+        return StreamingResponse(
+            stream_events(graph, thread_id, req.question, req.order_id),
+            media_type="text/event-stream",
+            headers={
+                # no-cache 防浏览器缓存；X-Accel-Buffering 让 Nginx 别攒帧——
+                # 不关它，一整套事件会被缓冲到响应结束再一次性吐出来，看着跟轮询没区别。
+                "Cache-Control": "no-cache",
+                "X-Accel-Buffering": "no",
+            },
+        )
+
     try:
         with deps.GRAPH_LOCK:
             state = ask(graph, req.question, thread_id=thread_id, order_id=req.order_id)
     except Exception as e:  # noqa: BLE001 —— 上游异常必须翻译成人话再返回
-        msg = _explain(e)
+        msg = common.explain(e)
         deps.update_ticket(thread_id, "error", None, msg)
         raise HTTPException(status_code=503, detail=msg) from e
 
@@ -179,22 +183,49 @@ def create_ticket(req: TicketIn, response: Response) -> TicketOut:
     return _out(thread_id, state, "done", None)
 
 
-@app.get("/tickets", response_model=list[TicketOut])
-def list_tickets(
-    status: str | None = Query(None, pattern="^(running|pending|done|error)$"),
-    limit: int = Query(50, ge=1, le=200),
-) -> list[TicketOut]:
-    """工单列表。`?status=pending` 就是审批人的待办队列。"""
+def _rows(status: str | None, limit: int) -> list[TicketOut]:
+    """工单列表的唯一实现。同步接口和队列流都从这里取，避免两个真相来源。"""
     graph = _graph()
     out: list[TicketOut] = []
     for row in deps.list_tickets(status=status, limit=limit):
         # 工单表只存索引，金额和理由在图状态里——列表要显示审批金额，得回查一次。
         # SQLite 本地读，几十条的量级可以接受；上量后应该把这些字段冗余进表。
         values = graph.get_state(thread_config(row["thread_id"])).values or {}
-        out.append(
-            _out(row["thread_id"], values, row["status"], _pending(row["thread_id"]) if row["status"] == "pending" else None)
-        )
+        pending = common.pending_info(graph, row["thread_id"]) if row["status"] == "pending" else None
+        out.append(common.to_out(row["thread_id"], values, row["status"], pending))
     return out
+
+
+@app.get("/tickets", response_model=list[TicketOut])
+def list_tickets(
+    status: str | None = Query(None, pattern="^(running|pending|done|error)$"),
+    limit: int = Query(50, ge=1, le=200),
+) -> list[TicketOut]:
+    """工单列表。`?status=pending` 就是审批人的待办队列。"""
+    return _rows(status, limit)
+
+
+def _pending_snapshot() -> list[dict]:
+    try:
+        return [t.model_dump() for t in _rows("pending", 20)]
+    except HTTPException:
+        # 模型不可用时给空列表，而不是让异常冲出生成器把连接打断。
+        # 断流会触发 EventSource 自动重连，而重连必然又失败 —— 日志会被刷满，
+        # 用户看到的是"队列一直在闪"，比诚实地显示空更糟。
+        return []
+
+
+# 这条必须声明在 /tickets/{thread_id} **之前**。
+# FastAPI 按注册顺序匹配路由，反过来的话 "stream" 会被当成一个 thread_id
+# 交给 get_ticket 去查，直接 404 —— 而且报错信息完全不提路由顺序。
+@app.get("/tickets/stream", include_in_schema=False)
+async def stream_queue() -> StreamingResponse:
+    """待审批队列的变更流。前端用 EventSource 连，不再定时拉。"""
+    return StreamingResponse(
+        stream_events_queue(_pending_snapshot),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/tickets/{thread_id}", response_model=TicketOut)
@@ -230,7 +261,7 @@ def approve(thread_id: str, req: ApprovalIn) -> TicketOut:
             # gate 两种形态都认，CLI 那边传 "approve" 仍然有效。
             state = resume(graph, {"action": req.action, "comment": req.comment}, thread_id)
     except Exception as e:  # noqa: BLE001
-        msg = _explain(e)
+        msg = common.explain(e)
         deps.update_ticket(thread_id, "error", None, msg)
         raise HTTPException(status_code=503, detail=msg) from e
 

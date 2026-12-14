@@ -19,7 +19,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from .. import config
+from .. import bus, config
 
 DATA_DIR = config.DATA_DIR
 CHECKPOINT_DB = DATA_DIR / "checkpoints.db"
@@ -114,6 +114,7 @@ def create_ticket(thread_id: str, question: str, order_id: str) -> None:
             (thread_id, question, order_id, _now()),
         )
         conn.commit()
+    bus.publish()
 
 
 def update_ticket(
@@ -127,6 +128,10 @@ def update_ticket(
             (status, decision, final, thread_id),
         )
         conn.commit()
+    # 广播放在这里，而不是放在每个调用点：这是工单表唯一的写入口。
+    # 和 _record 下沉到 call 是同一个道理——横切关注点挂在必经之路上，
+    # 才不会漏掉某条分支，也不会一次变更发两遍通知。
+    bus.publish()
 
 
 def get_ticket(thread_id: str) -> dict | None:

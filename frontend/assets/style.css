@@ -391,6 +391,70 @@ button, input, textarea {
   color: var(--text-2);
 }
 
+/* ------------------------------------------------------------ 执行步骤（SSE） */
+
+/* 这几行是流式唯一的可视产出：结论还没到的时候，能看见的就是它。
+   所以它必须小、密、不抢眼——它是证据，不是主角。 */
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.85;
+  color: var(--text-3);
+  animation: stepIn .2s ease-out;
+}
+
+@keyframes stepIn {
+  from { opacity: 0; transform: translateX(-4px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.st-dot {
+  flex: 0 0 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.step.done .st-dot { background: var(--green); }
+/* 等待审批用主色而不是绿色：它没完成，只是停住了 */
+.step.wait .st-dot { background: var(--primary); }
+
+.st-label { flex: 0 0 auto; color: var(--text-2); }
+
+.st-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-ms {
+  flex: 0 0 auto;
+  font-size: 11px;
+  opacity: .65;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 步骤和结论之间要有一道分隔：上面是过程，下面是结论，别混成一段 */
+.steps + .final {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.steps + .typing { margin-top: 8px; }
+
 /* ---------------------------------------------------------------- 审批卡 */
 
 .approval {

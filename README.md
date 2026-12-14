@@ -188,8 +188,10 @@ tag 推上去之后：`test` → `docker` → `release`，全程没人碰命令�
 | 方法 | 路径 | 语义 |
 |---|---|---|
 | `POST` | `/tickets` | 提交工单。挂起等审批 → **202**，跑完 → 200 |
+| `POST` | `/tickets` | 同上，但带 `Accept: text/event-stream` → **节点级进度流** |
 | `GET` | `/tickets/{thread_id}` | 查单个工单（状态以 checkpointer 为准） |
 | `GET` | `/tickets?status=pending` | 审批人的待办队列 |
+| `GET` | `/tickets/stream` | 待办队列的变更流（SSE，每帧全量快照） |
 | `POST` | `/tickets/{thread_id}/approve` | `{"action":"approve\|reject","comment":"..."}` 续跑 |
 
 **202 与 200 的区别是这套接口的核心**：调用方不需要知道 `interrupt` 是什么，
@@ -205,18 +207,69 @@ curl -X POST localhost:8011/tickets/tk-xxxx/approve -H 'Content-Type: applicatio
 # → 200 {"status":"done","final":"...【未通过】。原因：已拆封使用且无质量问题。"}
 ```
 
-### 5.1 聊天界面
+### 5.1 流式：两个 SSE 通道
+
+同一个路径，靠 `Accept` 协商出两种响应——带 `text/event-stream` 走流，否则还是那个一次性的 JSON。
+这样 CI、curl、以及任何已有调用方都不受影响。
+
+```bash
+curl -N -X POST localhost:8011/tickets -H 'Content-Type: application/json' \
+  -H 'Accept: text/event-stream' \
+  -d '{"question":"A1005 空气炸锅不想要了","order_id":"A1005"}'
+```
+
+```
+event: stage
+data: {"id": "intake", "label": "理解问题", "detail": "订单 A1005", "ms": 1.4}
+
+event: stage
+data: {"id": "search_policy", "label": "检索政策", "detail": "命中 3 条 · 01-退货总则", "ms": 223.0}
+...
+event: pending
+data: {"payload": {"amount": 799.0, "item": "空气炸锅", ...}}
+
+event: final
+data: {"thread_id": "tk-...", "status": "pending", ...}
+```
+
+三个设计点，都是被具体问题逼出来的：
+
+| 点 | 做法 | 为什么 |
+|---|---|---|
+| 结果靠事件不靠状态码 | `final` 事件携带完整 `TicketOut` | 流一开始 200 就发出去了，`202` 无从谈起。挂起用 `pending` 事件表达 |
+| 图跑在独立线程 | 锁在线程里释放，生成器只消费队列 | 客户端断连后生成器停在 `yield` 上，`with GRAPH_LOCK` 的 finally 永远不执行——锁就再也不还了 |
+| `pending` 是流的最后一个事件 | 由 `__interrupt__` chunk 触发 | 等流结束再回查状态，前端会先看到"流断了"、几毫秒后才冒出审批卡 |
+
+错误也不例外：模型 402/429/超时都是 `error` 事件，不是 5xx。**流一旦开始，状态码就锁死了。**
+
+`GET /tickets/stream` 走的是另一条路：事件由 `bus.publish()` 在工单表写入时触发，
+前端用 `EventSource`（浏览器自动重连），每帧是全量快照。丢一帧下一帧自动补齐，
+所以订阅队列可以限长、满了就丢。
+
+### 5.2 聊天界面
 
 `serve` 起好后打开 `http://127.0.0.1:8011/`。单页聊天窗口，**无构建、无前端依赖**，
 就是 `frontend/` 下的三个文件（html / css / js），由 FastAPI 同源托管——所以不需要配跨域。
 
-- 左侧是审批人的待审批队列（5 秒轮询），点一条直接把那张单子拉进对话
+- 回答不是"转圈然后一次性出现"：`理解问题 → 查询订单 → 检索政策 → 核算金额 → 模型判断 → 结算`
+  逐行出现，每行带真实数据和耗时。**进度条骗不了人，节点级事件可以核对**
+- 左侧是审批人的待审批队列，走 SSE 推送，不再定时轮询
 - 挂起的单子在对话里渲染成审批卡：商品、金额、理由、批准 / 驳回 + 意见输入
 - 订单号可以留空，后端会从话里识别；识别到之后前端自动带上，下一轮不用重复念
 - 决策结果以标签形式展示（自动处理 / 待审批 / 转人工 + 金额），比一段自然语言好核对
 
+两种流的写法在这里是**故意不一样**的，因为请求方式不同：
+
+| 通道 | 客户端 | 原因 |
+|---|---|---|
+| `POST /tickets` | `fetch` + `ReadableStream` 手解帧 | 必须 POST 带 body，`EventSource` 只能 GET |
+| `GET /tickets/stream` | `EventSource` | 纯 GET，自动重连免写 |
+
 前端也可以单独部署：打开时加 `?api=http://127.0.0.1:8011` 指向后端即可，
 接口层已放行本机来源的 CORS（`null` / `localhost` / `127.0.0.1`，不用 `*`）。
+
+> 上 Nginx 时务必加 `proxy_buffering off;`（响应头里已带 `X-Accel-Buffering: no`），
+> 否则事件会被攒到响应结束再一次性吐出来，看着跟轮询没区别。
 
 ## 6. 四个关键取舍
 
@@ -245,7 +298,8 @@ aftersale_copilot/
 ├── nodes.py       图节点
 ├── graph.py       图编排 + ask / resume / pending_interrupt
 ├── loop.py        不套框架的手写 tool-calling 循环（排障用）
-├── api/           FastAPI 服务层 + 本地托管 Swagger UI
+├── bus.py         进程内变更广播（SSE 的发布侧，限长队列 + 跨线程投递）
+├── api/           FastAPI 服务层：app.py 路由 / stream.py SSE / common.py 共用工具
 ├── eval/          runner.py（决策质量） / retrieval.py（检索质量）
 ├── selftest.py    六组离线自检
 ├── doctor.py      模型准入检查
@@ -265,6 +319,7 @@ Dockerfile         非 root 镜像 + HEALTHCHECK
 | 局限 | 现状 | 生产该怎么改 |
 |---|---|---|
 | 并发 | SQLite 单写者，用一把进程内大锁串行化 | 换 `PostgresSaver` + 连接池，锁下沉到数据库 |
+| 实时推送 | `bus` 是**进程内**广播，多 worker 之间不互通 | 换 Redis pub/sub 或 Postgres `LISTEN/NOTIFY`；`--workers 2` 就会露馅 |
 | 鉴权 | 无 | 网关层做，服务只管业务 |
 | 订单数据 | 8 条内存假数据 | 接工单系统 API，加超时与降级 |
 | 知识库 | 13 份文档 / 78 片段 | 版本化 + 增量索引 + 变更审核 |
@@ -278,6 +333,7 @@ Dockerfile         非 root 镜像 + HEALTHCHECK
 ## 9. 文档
 
 - [`docs/architecture.md`](docs/architecture.md) — 状态通道、并行汇聚、interrupt 的挂起与续跑
+- [`docs/streaming.md`](docs/streaming.md) — SSE 为什么这么实现：断连为什么会导致锁泄漏、发布订阅与全量快照
 - [`docs/evaluation.md`](docs/evaluation.md) — gold set 怎么标、双 oracle 为什么必要、三轮迭代与 badcase 归因
 - [`docs/deployment.md`](docs/deployment.md) — 部署、并发、错误码翻译、监控点
 

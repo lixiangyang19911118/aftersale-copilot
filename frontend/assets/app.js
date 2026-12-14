@@ -40,6 +40,7 @@ const pendingCountEl = $('pendingCount');
 
 let busy = false;
 let pollTimer = null;
+let queueStream = null;
 let lastOrder = '';
 
 /* -------------------------------------------------------------- 小工具 */
@@ -92,6 +93,104 @@ async function api(path, opts = {}) {
   return data;
 }
 
+/* -------------------------------------------------------------- SSE 客户端 */
+
+/**
+ * 提交工单并接收节点级进度流。
+ *
+ * 为什么不用 `EventSource`：它只能发 GET、不能带请求头、不能带 body。
+ * 提交工单必须是 `POST` + JSON body，所以 EventSource 在这里根本用不上。
+ * 换成 `fetch` + `ReadableStream` 自己按帧解——多写二十行，换回对请求的完全控制
+ * （也顺带解决了 SSE 无法携带 Authorization 头那个著名问题）。
+ */
+async function streamTicket(body, handlers) {
+  let res;
+  try {
+    res = await fetch(API + '/tickets', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        // 这一行就是全部协商：后端看到它才走流式，否则还是老的 JSON 一次性响应。
+        Accept: 'text/event-stream',
+      },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error('连不上接口服务，确认后端已启动（默认 127.0.0.1:8011）');
+  }
+
+  if (!res.ok || !res.body) {
+    // 出错时后端走的是普通 JSON 分支（503 之类），照老规矩解析
+    let msg = `请求失败（HTTP ${res.status}）`;
+    try {
+      const d = JSON.parse(await res.text());
+      if (d.detail) msg = typeof d.detail === 'string' ? d.detail : JSON.stringify(d.detail);
+    } catch {
+      /* 响应体不是 JSON，就用默认文案 */
+    }
+    throw new Error(msg);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let final = null;
+
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+
+    // stream: true 是关键——一个多字节汉字可能正好被切在两个 chunk 之间，
+    // 不带它解码会得到替换字符（），而且错位会污染后面所有内容。
+    buffer += decoder.decode(value, { stream: true });
+
+    // 帧以空行分隔。一次 read() 可能刚好切在一帧中间，所以必须把残余留在 buffer 里。
+    // **这是手写 SSE 解析最容易漏的一步**：不留残余的话，长帧会被截断成半截 JSON。
+    let m;
+    while ((m = buffer.match(/\r?\n\r?\n/))) {
+      const raw = buffer.slice(0, m.index);
+      buffer = buffer.slice(m.index + m[0].length);
+
+      const ev = parseFrame(raw);
+      if (!ev) continue;
+      if (ev.event === 'stage') {
+        if (handlers.stage) handlers.stage(ev.data);
+      } else if (ev.event === 'pending') {
+        if (handlers.pending) handlers.pending(ev.data);
+      } else if (ev.event === 'final') {
+        final = ev.data;
+      } else if (ev.event === 'error') {
+        throw new Error((ev.data && ev.data.message) || '处理失败');
+      }
+    }
+  }
+
+  // 流正常结束却没拿到 final，说明连接中途断了（代理超时、进程被杀）。
+  // 静默当成功会让界面显示一句"已处理完成"，而实际什么都没算——宁可报错。
+  if (!final) throw new Error('连接中断，没有收到最终结果');
+  return final;
+}
+
+/** 解析一帧：`event: xxx` + 一行或多行 `data:`。 */
+function parseFrame(raw) {
+  let event = 'message';
+  const data = [];
+  raw.split(/\r?\n/).forEach((line) => {
+    if (!line || line.startsWith(':')) return; // 空行和冒号开头都是注释/心跳
+    const i = line.indexOf(':');
+    const field = i === -1 ? line : line.slice(0, i);
+    const value = i === -1 ? '' : line.slice(i + 1).replace(/^ /, '');
+    if (field === 'event') event = value;
+    else if (field === 'data') data.push(value);
+  });
+  if (!data.length) return null;
+  try {
+    return { event, data: JSON.parse(data.join('\n')) };
+  } catch {
+    return null; // 半截帧（理论上被 buffer 挡住了），丢掉总比抛异常好
+  }
+}
+
 /* -------------------------------------------------------------- 消息渲染 */
 
 function clearWelcome() {
@@ -129,17 +228,11 @@ function addUser(text) {
   scrollToEnd();
 }
 
-function addTyping() {
-  const row = el('div', 'msg assistant');
-  row.append(el('div', 'avatar', 'AI'));
-  const bubble = el('div', 'bubble');
+/** 三个跳动的点。流式和非流式都会用到，所以单独抽成构件而不是整行。 */
+function typingDots() {
   const dots = el('div', 'typing');
   dots.append(el('i'), el('i'), el('i'));
-  bubble.append(dots);
-  row.append(bubble);
-  messagesEl.append(row);
-  scrollToEnd();
-  return row;
+  return dots;
 }
 
 function addError(text) {
@@ -162,13 +255,20 @@ function pill(text, cls) {
   return el('span', 'pill' + (cls ? ' ' + cls : ''), text);
 }
 
-/** 把一次 TicketOut 渲染成一张助手卡片。 */
-function addAssistant(data, opts = {}) {
+/** 建一个空的助手气泡。流式和一次性共用这一个入口。 */
+function assistantRow(threadId) {
   const row = el('div', 'msg assistant');
-  row.dataset.thread = data.thread_id || '';
+  row.dataset.thread = threadId || '';
   row.append(el('div', 'avatar', 'AI'));
-
   const bubble = el('div', 'bubble');
+  row.append(bubble);
+  messagesEl.append(row);
+  scrollToEnd();
+  return { row, bubble };
+}
+
+/** 把结论、标签、理由、审批卡填进气泡。流式时它会追加在步骤列表下面。 */
+function fillBubble(bubble, data) {
   const finalText = data.final || fallbackFinal(data);
   bubble.append(el('div', 'final', finalText));
 
@@ -199,11 +299,91 @@ function addAssistant(data, opts = {}) {
   if (isPending && data.pending) {
     bubble.append(approvalPanel(data, bubble));
   }
+}
 
-  row.append(bubble);
-  messagesEl.append(row);
-  scrollToEnd();
+/** 把一次 TicketOut 渲染成一张助手卡片（一次性路径：待审批队列点开、非流式调用）。 */
+function addAssistant(data, opts = {}) {
+  const { row, bubble } = assistantRow(data.thread_id);
+  fillBubble(bubble, data);
   return row;
+}
+
+/**
+ * 流式渲染：先把气泡挂上去，每来一个 stage 就往里补一行。
+ *
+ * 不能复用 addAssistant，因为它要求"结论已知"——而流式的全部意义恰恰是
+ * 结论还没到、但过程可以看。所以这里返回一组操作句柄，由调用方按事件驱动。
+ */
+function addStreamingAssistant() {
+  const { row, bubble } = assistantRow('');
+  const steps = el('div', 'steps');
+  bubble.append(steps);
+  const typing = typingDots();
+  bubble.append(typing);
+
+  let closed = false;
+
+  // 同一个节点可能因为重试或回边出现两次，按 id 就地更新而不是再插一行
+  const stepNode = (id) => {
+    let node = steps.querySelector(`[data-step="${CSS.escape(id)}"]`);
+    if (!node) {
+      node = el('div', 'step');
+      node.dataset.step = id;
+      node.append(el('span', 'st-dot'));
+      node.append(el('span', 'st-label'));
+      node.append(el('span', 'st-detail'));
+      node.append(el('span', 'st-ms'));
+      steps.append(node);
+    }
+    return node;
+  };
+
+  const stage = (ev) => {
+    if (closed) return;
+    const node = stepNode(ev.id);
+    node.querySelector('.st-label').textContent = ev.label || ev.id;
+    node.querySelector('.st-detail').textContent = ev.detail || '';
+    node.querySelector('.st-ms').textContent =
+      typeof ev.ms === 'number' ? Math.round(ev.ms) + 'ms' : '';
+    node.classList.add('done');
+    scrollToEnd();
+  };
+
+  const pending = (ev) => {
+    if (closed) return;
+    const p = (ev && ev.payload) || {};
+    const node = stepNode('gate');
+    node.querySelector('.st-label').textContent = '人工审批';
+    const line = [p.item, p.amount != null ? fmtMoney(p.amount) : ''].filter(Boolean).join(' · ');
+    node.querySelector('.st-detail').textContent = line ? line + '，等待审批' : '等待审批';
+    node.querySelector('.st-ms').textContent = '';
+    node.classList.add('wait');
+    scrollToEnd();
+  };
+
+  const done = (data) => {
+    if (closed) return;
+    closed = true;
+    typing.remove();
+    // 一个步骤都没收到（极小概率）就别留一个空框
+    if (!steps.childElementCount) steps.remove();
+    row.dataset.thread = data.thread_id || '';
+    fillBubble(bubble, data);
+    scrollToEnd();
+  };
+
+  const fail = (msg) => {
+    if (closed) return;
+    closed = true;
+    typing.remove();
+    // 直接把这个气泡变成错误态，而不是再插一条：已经跑过的步骤还有信息量，
+    // 另起一条反而会让人以为是两次不同的失败。
+    row.classList.add('error');
+    bubble.append(el('div', 'final', msg));
+    scrollToEnd();
+  };
+
+  return { stage, pending, done, fail };
 }
 
 /* -------------------------------------------------------------- 审批卡 */
@@ -266,6 +446,22 @@ function markResolved(bubble, out, action) {
     badge.className = 'pill ' + (action === 'approve' ? 'auto' : 'escalate');
   }
 
+  // 流式那条路径里还有一行"人工审批 · 等待审批"的步骤记录。
+  // 不同步改它，就会出现"上面写着等待审批、下面写着已批准"的自相矛盾——
+  // 和 badge 是同一类问题，只是藏在步骤列表里更难发现。
+  const waitStep = bubble.querySelector('.step.wait');
+  if (waitStep) {
+    waitStep.classList.remove('wait');
+    waitStep.classList.add('done');
+    const detail = waitStep.querySelector('.st-detail');
+    if (detail) {
+      detail.textContent = (detail.textContent || '').replace(
+        '等待审批',
+        action === 'approve' ? '已批准' : '已驳回',
+      );
+    }
+  }
+
   if (out.refund_amount) {
     const meta = bubble.querySelector('.meta');
     if (meta && !meta.querySelector('.pill.amount')) {
@@ -296,19 +492,17 @@ async function send() {
   inputEl.value = '';
   autoGrow();
 
-  const typing = addTyping();
+  const view = addStreamingAssistant();
   try {
-    const data = await api('/tickets', {
-      method: 'POST',
-      body: JSON.stringify({ question: text, order_id: orderEl.value.trim() }),
-    });
-    typing.remove();
-    addAssistant(data);
+    const data = await streamTicket(
+      { question: text, order_id: orderEl.value.trim() },
+      { stage: view.stage, pending: view.pending },
+    );
+    view.done(data);
     syncOrder(data.order_id);
     if (data.status === 'pending') pollPending();
   } catch (err) {
-    typing.remove();
-    addError(err.message);
+    view.fail(err.message);
   } finally {
     busy = false;
     sendEl.disabled = false;
@@ -358,6 +552,29 @@ async function pollPending() {
   } catch {
     // 轮询失败不打断聊天：接口没起的时候会一直失败，但用户还在打字
   }
+}
+
+/**
+ * 待审批队列走 EventSource —— 它天生就是为"GET + 长时间接收"设计的：
+ * 断线自动重连（指数退避）、带 Last-Event-ID 续传、心跳都不用自己写。
+ *
+ * 和上面那条工单流对照看：那边必须 POST（要带 JSON body），所以只能
+ * fetch + 手解帧；这边是纯 GET，用 EventSource 少写一半代码还更稳。
+ * **同一个项目里两种写法并存不是不一致，是各自用了合适的那一个。**
+ */
+function watchQueue() {
+  const es = new EventSource(API + '/tickets/stream');
+  es.addEventListener('queue', (e) => {
+    try {
+      renderPending(JSON.parse(e.data).items);
+    } catch {
+      // 解析失败就等下一帧：队列流每帧都是全量快照，丢一帧没有任何影响
+    }
+  });
+  // 这里刻意不写 onerror：EventSource 自己会重连，手写重连反而会
+  // 因为 close() 而彻底断掉。唯一需要知道的是——断线期间列表会停在旧值，
+  // 恢复后自动补齐。
+  return es;
 }
 
 async function openTicket(threadId) {
@@ -432,15 +649,23 @@ $('refreshPending').addEventListener('click', pollPending);
 
 showWelcome();
 checkHealth();
-pollPending();
-pollTimer = setInterval(pollPending, 5000);
 
-// 页面切回前台时立刻刷一次，不用等下一个 5 秒
+// 队列流的首帧是服务端连上就推的快照，所以不需要先拉一次。
+// 只有浏览器不支持 EventSource 时才退回定时轮询——现在几乎所有浏览器都支持，
+// 这条分支是给"万一"留的，不是为了兼容谁。
+if (window.EventSource) {
+  queueStream = watchQueue();
+} else {
+  pollPending();
+  pollTimer = setInterval(pollPending, 5000);
+}
+
+// 页面切回前台时刷一次健康状态。队列不用刷——流一直连着。
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
-    checkHealth();
-    pollPending();
-  }
+  if (!document.hidden) checkHealth();
 });
 
-window.addEventListener('beforeunload', () => clearInterval(pollTimer));
+window.addEventListener('beforeunload', () => {
+  clearInterval(pollTimer);
+  if (queueStream) queueStream.close();
+});
