@@ -19,7 +19,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from .. import bus, config
+from .. import bus, config, metrics, obs
 
 DATA_DIR = config.DATA_DIR
 CHECKPOINT_DB = DATA_DIR / "checkpoints.db"
@@ -131,6 +131,9 @@ def update_ticket(
     # 广播放在这里，而不是放在每个调用点：这是工单表唯一的写入口。
     # 和 _record 下沉到 call 是同一个道理——横切关注点挂在必经之路上，
     # 才不会漏掉某条分支，也不会一次变更发两遍通知。
+    # 指标与日志同样挂在这条必经之路上。
+    metrics.observe_ticket(status)
+    obs.log("ticket_status", status=status, decision=decision)
     bus.publish()
 
 

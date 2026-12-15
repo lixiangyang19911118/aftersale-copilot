@@ -20,12 +20,13 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.types import Send, interrupt
 
-from . import config, policy
+from . import config, metrics, obs, policy
 from .prompts import AGENT_SYSTEM, decide_prompt
 from .tools import get_order, search_policy_with_meta
 
@@ -39,8 +40,14 @@ def _trace(node: str, status: str, detail: str = "") -> list[dict]:
 
 def _tokens(msg: Any) -> int:
     """取 token 用量。取不到就返回 0——有些 provider 不返回用量，不该影响业务。"""
+    prompt, completion = _usage(msg)
+    return prompt + completion
+
+
+def _usage(msg: Any) -> tuple[int, int]:
+    """取 (prompt_tokens, completion_tokens)。成本要分开算，因为两者单价不同。"""
     meta = getattr(msg, "usage_metadata", None) or {}
-    return int(meta.get("input_tokens") or 0) + int(meta.get("output_tokens") or 0)
+    return int(meta.get("input_tokens") or 0), int(meta.get("output_tokens") or 0)
 
 
 def _text(msg: Any) -> str:
@@ -131,11 +138,15 @@ def search_policy(state: dict) -> dict:
         return {
             "policy_hits": [],
             "tokens": meta.get("tokens", 0),
+            "prompt_tokens": meta.get("prompt_tokens", 0),
+            "completion_tokens": meta.get("completion_tokens", 0),
             "trace": _trace("search_policy", "miss", f"政策库无命中{how}"),
         }
     return {
         "policy_hits": hits,
         "tokens": meta.get("tokens", 0),
+        "prompt_tokens": meta.get("prompt_tokens", 0),
+        "completion_tokens": meta.get("completion_tokens", 0),
         "trace": _trace(
             "search_policy",
             "ok",
@@ -202,13 +213,48 @@ def make_decide_node(model: Any = None, decider: str | None = None):
             SystemMessage(AGENT_SYSTEM),
             HumanMessage(decide_prompt(state.get("question", ""), order or None, policy_text, quote_info, rule)),
         ]
-        ai = model.invoke(messages)
+        started = time.perf_counter()
+        try:
+            ai = model.invoke(messages)
+        except Exception as exc:  # noqa: BLE001 —— 模型不可用是运行态，不是程序错误
+            # 降级方向只有一个：fail-safe。模型超时/限流/欠费时不把工单打成 503，
+            # 而是按安全侧转人工——工单照常收尾，用户拿到可读结果，审批队列多一条。
+            # 注意这里不能把异常吞成 auto：那不是"降级"，是"瞎决定"。
+            prompt, completion = 0, 0
+            metrics.observe_degraded("decide")
+            obs.log(
+                "llm_degraded",
+                component="decide",
+                error=type(exc).__name__,
+                ms=obs.elapsed_ms(started),
+            )
+            return {
+                "decision": "escalate",
+                "rule_decision": rule,
+                "reason": f"模型调用失败（{type(exc).__name__}），已按兜底转人工",
+                "tokens": prompt + completion,
+                "prompt_tokens": prompt,
+                "completion_tokens": completion,
+                "trace": _trace("decide", "degraded", f"llm 不可用({type(exc).__name__}) → 转人工"),
+            }
+
+        prompt, completion = _usage(ai)
+        metrics.record_llm_usage(prompt, completion, "decide")
+        obs.log(
+            "llm_call",
+            component="decide",
+            prompt_tokens=prompt,
+            completion_tokens=completion,
+            ms=obs.elapsed_ms(started),
+        )
         decision, reason = policy.parse_decision(_text(ai))
         return {
             "decision": decision,
             "rule_decision": rule,
             "reason": reason,
-            "tokens": _tokens(ai),
+            "tokens": prompt + completion,
+            "prompt_tokens": prompt,
+            "completion_tokens": completion,
             "trace": _trace("decide", "ok", f"llm → {decision}（规则基线 {rule}）"),
         }
 
@@ -315,7 +361,14 @@ def escalate(state: dict) -> dict:
 
 def finalize(state: dict) -> dict:
     tokens = state.get("tokens") or 0
+    prompt = state.get("prompt_tokens") or 0
+    completion = state.get("completion_tokens") or 0
+    cost = metrics.estimate_cost(prompt, completion)
     return {
         "final": state.get("final") or "（未产生结论）",
-        "trace": _trace("finalize", "ok", f"tokens={tokens} step={len(state.get('trace') or [])}"),
+        "trace": _trace(
+            "finalize",
+            "ok",
+            f"tokens={tokens} cost=¥{cost:.4f} step={len(state.get('trace') or [])}",
+        ),
     }

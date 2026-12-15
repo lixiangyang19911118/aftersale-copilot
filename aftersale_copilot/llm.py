@@ -31,6 +31,12 @@ load_dotenv(ENV_PATH)
 
 DEFAULT_MODEL = os.getenv("MODEL_NAME", "gpt-4o-mini").strip() or "gpt-4o-mini"
 
+# 模型调用超时与重试。不设的话 langchain-openai 默认单次请求无上限、重试 2 次，
+# 上游一慢，一个工单能把线程与 GRAPH_LOCK 卡死很久（压测时会直接暴露）。
+# 超时后的降级在 nodes.decide 里：转人工，而不是把 500 抛给用户。
+LLM_TIMEOUT = float(os.getenv("COPILOT_LLM_TIMEOUT", "20"))
+LLM_MAX_RETRIES = int(os.getenv("COPILOT_LLM_MAX_RETRIES", "1"))
+
 
 def mock_enabled() -> bool:
     """是否走剧本模型。
@@ -66,7 +72,13 @@ def get_model(step: str = "", temperature: float = 0.0):
         )
         sys.exit(1)
 
-    kwargs: dict = {"model": DEFAULT_MODEL, "api_key": api_key, "temperature": temperature}
+    kwargs: dict = {
+        "model": DEFAULT_MODEL,
+        "api_key": api_key,
+        "temperature": temperature,
+        "request_timeout": LLM_TIMEOUT,
+        "max_retries": LLM_MAX_RETRIES,
+    }
     base_url = os.getenv("OPENAI_BASE_URL", "").strip()
     if base_url:
         kwargs["base_url"] = base_url

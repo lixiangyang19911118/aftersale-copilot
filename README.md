@@ -204,7 +204,7 @@ docker run --rm -p 8011:8011 --env-file .env -v "$PWD/data:/app/data" aftersale-
 
 | job | 内容 |
 |---|---|
-| `test` | Python 3.11 与 3.13 双版本：`ruff check` → `selftest` 六组 → `pytest` 51 例 |
+| `test` | Python 3.11 与 3.13 双版本：`ruff check` → `selftest` 六组 → `pytest` 98 例 |
 | `docker` | 构建镜像，真的跑起来打 `/health` 和 `POST /tickets`，校验响应字段 |
 | `release` | **仅 tag 触发**：上面两个 job 全绿才推 Docker Hub，`amd64`+`arm64` 一起推 |
 
@@ -234,6 +234,7 @@ tag 推上去之后：`test` → `docker` → `release`，全程没人碰命令�
 | `GET` | `/tickets?status=pending` | 审批人的待办队列 |
 | `GET` | `/tickets/stream` | 待办队列的变更流（SSE，每帧全量快照） |
 | `POST` | `/tickets/{thread_id}/approve` | `{"action":"approve\|reject","comment":"..."}` 续跑 |
+| `GET` | `/metrics` | Prometheus 文本格式：QPS / P95 / 失败率 / 工具成功率 / token / 费用 |
 
 **202 与 200 的区别是这套接口的核心**：调用方不需要知道 `interrupt` 是什么，
 只看状态码就知道"已受理、还差一次人工"。命令行里的 `--auto-approve` 在这里变成了真实的异步审批。
@@ -312,6 +313,31 @@ data: {"thread_id": "tk-...", "status": "pending", ...}
 > 上 Nginx 时务必加 `proxy_buffering off;`（响应头里已带 `X-Accel-Buffering: no`），
 > 否则事件会被攒到响应结束再一次性吐出来，看着跟轮询没区别。
 
+### 5.3 可观测与成本
+
+线上排障靠三件事，都能一条命令拿到（细节与实测数据见 [`docs/ops.md`](docs/ops.md)）：
+
+```bash
+# ① 指标：QPS / P95 / 失败率 / 工具成功率 / token / 费用
+curl -s localhost:8011/metrics | grep -E '^copilot_(qps|http_latency_p95|http_failure_rate|tool_success_rate|estimated_cost)'
+
+# ② 日志：一行一个 JSON，grep 一张单的 thread_id 就是完整执行链
+python -m aftersale_copilot serve --port 8011 2>&1 | grep 'tk-fa6fd65b20eb'
+
+# ③ 压测：并发 50 看先崩在哪
+python scripts/loadtest.py --base-url http://127.0.0.1:8011 --n 50 --concurrency 10
+```
+
+- 每张工单响应带 `tokens` 与 `cost_yuan`（prompt / completion 分开计价，单位在 `.env` 可覆盖）。
+  实测一单典型自动处理工单 855 tokens（prompt 791 + completion 64）≈ **¥0.001774**，
+  按 1000 单/天估约 **¥1.8/天**（不含 embedding 调用，当前未计入 embedding token）
+- 模型超时/限流时 `decide` 降级为**转人工**（fail-safe），工单仍正常收尾，不返回 500；
+  降级会计入 `copilot_degraded_total` 并打 `llm_degraded` 日志
+- 压测实测（Mock 模型）：并发 1→50 吞吐不变（约 150 req/s）、P95 从 9ms 涨到 322ms ——
+  **瓶颈是 `GRAPH_LOCK` 串行化**，不是模型。这条给 §8 的"不能水平扩"提供了数据
+- 真实模型（DeepSeek）并发 4：吞吐 0.84 req/s、P50 2.55s、P95 4.75s —— 瓶颈回到上游模型本身，
+  与 Mock 的下限不在同一个量级
+
 ## 6. 四个关键取舍
 
 **① 金额不暴露成工具。** 模型拿不到 `calc_refund`，只能读 `quote` 的结论。
@@ -341,14 +367,17 @@ aftersale_copilot/
 ├── graph.py       图编排 + ask / resume / pending_interrupt
 ├── loop.py        不套框架的手写 tool-calling 循环（排障用）
 ├── bus.py         进程内变更广播（SSE 的发布侧，限长队列 + 跨线程投递）
+├── obs.py         结构化 JSON 日志 + contextvar 绑定 thread_id（链路关联）
+├── metrics.py     进程内指标注册表：计数器/直方图/派生 gauge，Prometheus 文本输出
 ├── api/           FastAPI 服务层：app.py 路由 / stream.py SSE / common.py 共用工具
 ├── eval/          runner.py（决策质量） / retrieval.py（检索质量）
 ├── selftest.py    六组离线自检
 ├── doctor.py      模型准入检查
 └── corpus/        13 份政策文档
-tests/             pytest：策略、工具、图、检索、接口
+scripts/loadtest.py 零依赖并发压测（吞吐 / P50 / P95 / P99）
+tests/             pytest：策略、工具、图、检索、接口、可观测
 frontend/          聊天界面（index.html + assets/），由 API 同源托管
-docs/              架构细节、评估方法、部署与生产化差距
+docs/              架构细节、评估方法、部署与生产化差距、可观测手册
 data/              运行时产物（sqlite、索引），已 gitignore
 Dockerfile         非 root 镜像 + HEALTHCHECK
 .github/workflows  CI：ruff / selftest / pytest（双版本）+ 镜像冒烟 + tag 自动发布
@@ -365,8 +394,9 @@ Dockerfile         非 root 镜像 + HEALTHCHECK
 | 鉴权 | 无 | 网关层做，服务只管业务 |
 | 订单数据 | 8 条内存假数据 | 接工单系统 API，加超时与降级 |
 | 知识库 | 13 份文档 / 78 片段 | 版本化 + 增量索引 + 变更审核 |
-| 评估集 | 12 条决策 gold、38 条检索 gold | 扩到 200+，分层抽样，才能谈统计显著性 |
+| 评估集 | 12 条决策 gold；检索集 218 条 gold + 42 条口语集 | 决策集同样扩到 200+，分层抽样，才能谈统计显著性 |
 | 金额口径 | 只按天数分档，不认"质量问题全额" | 责任认定前置：先判责任，再算钱（见 `docs/evaluation.md`） |
+| 可观测 | 日志/指标都是单进程内存态，无远程采集与告警接入 | 多 worker 换 Prometheus 客户端多进程模式并推外部聚合；日志接管道 |
 
 最后一条是真实的架构缺陷，不是笔误：`quote` 在 `decide` 之前执行，模型即使判断出
 "质量问题应全额"，也改不了已经算好的金额。修法是让 `decide` 输出结构化结论
@@ -378,8 +408,18 @@ Dockerfile         非 root 镜像 + HEALTHCHECK
 - [`docs/streaming.md`](docs/streaming.md) — SSE 为什么这么实现：断连为什么会导致锁泄漏、发布订阅与全量快照
 - [`docs/evaluation.md`](docs/evaluation.md) — gold set 怎么标、双 oracle 为什么必要、三轮迭代与 badcase 归因
 - [`docs/deployment.md`](docs/deployment.md) — 部署、并发、错误码翻译、监控点
+- [`docs/ops.md`](docs/ops.md) — 日志字段、指标目录与告警阈值、成本口径、降级策略、压测数据与瓶颈结论
 
 ## 10. 技术栈
 
 Python 3.11+ · LangGraph 1.x · langchain-core · FastAPI · BM25(rank-bm25) + jieba ·
 SQLite checkpointer · pytest。模型侧兼容任何 OpenAI 接口（默认 DeepSeek）。
+
+## 11. 进展记录
+
+按时间倒序，只记有验证口径的改动；更早的见 `git log`。
+
+| 日期 | 改动 | 要点 | 验证 |
+|---|---|---|---|
+| 2026-12-15 | 可观测与成本 | 结构化 JSON 日志（`obs.py`，`contextvars` 绑 `thread_id`，一行一事件到 stderr）；零依赖 `/metrics`（`metrics.py`，计数器 / 直方图 / 派生 gauge，Prometheus 文本）；响应带 `tokens` / `cost_yuan`；`decide` 超时降级转人工；`scripts/loadtest.py` 并发压测；`docs/ops.md` | 98 测试全绿 · ruff 干净 · selftest 6/6；单均 855 tokens ≈ ¥0.001774（1000 单/天 ≈ ¥1.8）；Mock 并发 1→50 吞吐 143→158 req/s、P95 9→322ms（`GRAPH_LOCK` 串行化）；真实模型并发 4 吞吐 0.84 req/s、P50 2.55s |
+| 2026-12-15 | 检索质量升级（`b69aa1f`） | 智谱 `embedding-3` 真向量（2048 维）+ hybrid(RRF) `k=5`；gold 38→218（194 可答 / 24 不可答）+ 42 条口语集；查询改写层 `rewrite.py`（规则表 + LLM 兜底，默认 `auto`）；双条件拒答闸门（BM25 零命中 **且** 原句余弦 < 0.5） | 218 条主基准：bm25 recall@5/MRR 0.948/0.869 → hybrid 0.985/0.896；42 条口语集：recall 0.923→0.974、MRR 0.729→0.801 |

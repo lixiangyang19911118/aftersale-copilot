@@ -173,7 +173,7 @@ saver = PostgresSaver.from_conn_string(os.environ["CHECKPOINT_DSN"])
 7. settle         [ok] 工单 T-A1005：...
 ```
 
-建议采集三个指标：
+建议采集三个指标（现已由 `GET /metrics` 暴露，口径与告警阈值见 [`ops.md`](ops.md)）：
 
 | 指标 | 来源 | 为什么看它 |
 |---|---|---|

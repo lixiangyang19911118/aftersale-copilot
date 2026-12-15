@@ -29,12 +29,50 @@
 
 from __future__ import annotations
 
+import functools
 import json
+import time
+from collections.abc import Callable
 from functools import lru_cache
+from typing import Any
 
 from langchain_core.tools import tool
 
-from . import config
+from . import config, metrics, obs
+
+
+def _timed_tool(name: str) -> Callable[[Any], Any]:
+    """给工具加耗时与成败埋点。
+
+    为什么用装饰器而不是在函数体里写 try/finally：
+    两个工具各写一遍计时，第三个人加工具时就会忘。埋点是横切关注点，
+    挂在唯一必经之路上（和 deps.update_ticket 里发 bus.publish 同一个道理）。
+    注意用 functools.wraps 保住签名与 docstring —— @tool 靠它们生成 JSON schema。
+    """
+
+    def deco(fn: Any) -> Any:
+        @functools.wraps(fn)
+        def inner(*args: Any, **kwargs: Any) -> Any:
+            started = time.perf_counter()
+            try:
+                result = fn(*args, **kwargs)
+            except Exception as exc:
+                metrics.observe_tool(name, time.perf_counter() - started, "error")
+                obs.log(
+                    "tool_call",
+                    tool=name,
+                    outcome="error",
+                    error=type(exc).__name__,
+                    ms=obs.elapsed_ms(started),
+                )
+                raise
+            metrics.observe_tool(name, time.perf_counter() - started, "ok")
+            obs.log("tool_call", tool=name, outcome="ok", ms=obs.elapsed_ms(started))
+            return result
+
+        return inner
+
+    return deco
 
 # 假订单库。字段和真实工单系统对齐，避免以后换真数据时改一堆代码。
 ORDERS: dict[str, dict] = {
@@ -106,6 +144,7 @@ ORDERS: dict[str, dict] = {
 
 
 @tool
+@_timed_tool("get_order")
 def get_order(order_id: str) -> str:
     """按订单号查询订单详情。返回 JSON，含商品名、类目、金额、状态、签收天数。
 
@@ -151,6 +190,7 @@ def search_policy_hits(query: str) -> list[dict]:
     return search_policy_with_meta(query)[0]
 
 
+@_timed_tool("policy_search")
 def search_policy_with_meta(query: str) -> tuple[list[dict], dict]:
     """检索 + 改写，返回 (命中列表, 改写记录)。
 

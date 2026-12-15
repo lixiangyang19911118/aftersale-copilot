@@ -64,6 +64,10 @@ class TicketState(TypedDict, total=False):
     # token 累计也必须是 operator.add：并行两支同时返回 {"tokens": n} 时，
     # 覆盖型通道会让总数只剩一支的量，成本统计静默少一半。
     tokens: Annotated[int, operator.add]
+    # prompt / completion 分开记：两者单价不同，只留总数算不出成本。
+    # 同样是追加通道，并行两支（search_policy 的改写 + decide）同时写不会互相覆盖。
+    prompt_tokens: Annotated[int, operator.add]
+    completion_tokens: Annotated[int, operator.add]
 
     # ---- 输出 ----
     final: str | None

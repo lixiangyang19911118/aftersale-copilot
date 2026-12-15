@@ -21,14 +21,17 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from langchain_core.messages import HumanMessage
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
 
-from . import nodes
+from . import metrics, nodes, obs
 from .state import TicketState
 
 NODES = [
@@ -44,6 +47,78 @@ NODES = [
 ]
 
 
+def _status_of(out: Any) -> str:
+    """节点返回的 trace 第一条里的 status 就是这次执行的结论：ok / miss / skip / degraded / error。"""
+    if not isinstance(out, dict):
+        return "ok"
+    trace = out.get("trace")
+    if isinstance(trace, list) and trace and isinstance(trace[0], dict):
+        return str(trace[0].get("status") or "ok")
+    return "ok"
+
+
+def _instrument(name: str, fn: Any) -> Any:
+    """节点包装：统一记录耗时、成败与结构化日志。
+
+    为什么不把计时写进每个节点：埋点是横切关注点，九个节点写九遍必然漏；
+    而节点本身是纯函数（state -> 局部更新），包装器不改变这个契约。
+    日志里的 thread_id 从 config 取，再 bind 到 contextvar，
+    这样节点内部（包括工具调用）打的日志自动带同一个 thread_id。
+
+    `GraphInterrupt` 必须单独接住：interrupt() 用异常做控制流，
+    它表示"暂停等审批"而不是失败，不能记成 error 也不能被吞掉。
+    """
+    # 不能套 @functools.wraps：它会把 __wrapped__ 指回原函数，
+    # 而 LangGraph 用 inspect.signature 判断节点声明了哪些参数（是否要注入 config/reporter）。
+    # 签名顺着 __wrapped__ 看到的是原始的 (state)，于是不会注入 config ——
+    # 包装器就会以 "missing config" 崩掉。所以只手工保留名字，签名保持 (state, config)。
+    def wrapped(state: dict, config: RunnableConfig) -> dict:
+        thread_id = ((config or {}).get("configurable") or {}).get("thread_id", "-")
+        started = time.perf_counter()
+        with obs.bind(thread_id):
+            try:
+                out = fn(state)
+            except GraphBubbleUp:
+                duration = time.perf_counter() - started
+                metrics.observe_node(name, duration, "paused")
+                obs.log("node_run", node=name, status="paused", ms=round(duration * 1000, 1))
+                raise
+            except Exception as exc:
+                duration = time.perf_counter() - started
+                metrics.observe_node(name, duration, "error")
+                obs.log(
+                    "node_run",
+                    node=name,
+                    status="error",
+                    error=type(exc).__name__,
+                    ms=round(duration * 1000, 1),
+                )
+                raise
+
+            duration = time.perf_counter() - started
+            status = _status_of(out)
+            metrics.observe_node(name, duration, status)
+            detail = ""
+            if isinstance(out, dict):
+                trace = out.get("trace")
+                if isinstance(trace, list) and trace and isinstance(trace[0], dict):
+                    detail = str(trace[0].get("detail") or "")[:120]
+            obs.log(
+                "node_run",
+                node=name,
+                status=status,
+                ms=round(duration * 1000, 1),
+                detail=detail or None,
+            )
+            if name == "decide" and isinstance(out, dict) and out.get("decision"):
+                metrics.observe_decision(str(out["decision"]))
+            return out
+
+    wrapped.__name__ = getattr(fn, "__name__", name)
+    wrapped.__doc__ = getattr(fn, "__doc__", None)
+    return wrapped
+
+
 def build_graph(model: Any = None, decider: str | None = None, checkpointer: Any = None):
     """组装并编译图。
 
@@ -53,15 +128,18 @@ def build_graph(model: Any = None, decider: str | None = None, checkpointer: Any
     """
     g = StateGraph(TicketState)
 
-    g.add_node("intake", nodes.intake)
-    g.add_node("fetch_order", nodes.fetch_order)
-    g.add_node("search_policy", nodes.search_policy)
-    g.add_node("quote", nodes.quote)
-    g.add_node("decide", nodes.make_decide_node(model=model, decider=decider))
-    g.add_node("gate", nodes.gate)
-    g.add_node("settle", nodes.settle)
-    g.add_node("escalate", nodes.escalate)
-    g.add_node("finalize", nodes.finalize)
+    def add(name: str, fn: Any) -> None:
+        g.add_node(name, _instrument(name, fn))
+
+    add("intake", nodes.intake)
+    add("fetch_order", nodes.fetch_order)
+    add("search_policy", nodes.search_policy)
+    add("quote", nodes.quote)
+    add("decide", nodes.make_decide_node(model=model, decider=decider))
+    add("gate", nodes.gate)
+    add("settle", nodes.settle)
+    add("escalate", nodes.escalate)
+    add("finalize", nodes.finalize)
 
     g.add_edge(START, "intake")
 

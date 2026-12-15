@@ -36,7 +36,7 @@ from typing import Any
 from langchain_core.messages import HumanMessage
 from starlette.concurrency import run_in_threadpool
 
-from .. import bus
+from .. import bus, obs
 from ..graph import thread_config
 from . import common, deps
 
@@ -156,7 +156,9 @@ def stream(graph: Any, thread_id: str, question: str, order_id: str) -> Iterator
         merged: dict = {}
         last = started
         try:
-            with deps.GRAPH_LOCK:
+            # contextvar 不跨线程：生产线程入口必须自己 bind 一次，
+            # 否则 SSE 分支里的节点/工具日志 thread_id 全是 "-"，和同步分支对不上。
+            with obs.bind(thread_id), deps.GRAPH_LOCK:
                 for chunk in graph.stream(
                     _init(question, order_id), thread_config(thread_id), stream_mode="updates"
                 ):

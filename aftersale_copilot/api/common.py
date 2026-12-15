@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .. import metrics
 from ..graph import pending_interrupt
 from . import deps
 from .schemas import PendingInfo, TicketOut
@@ -63,6 +64,8 @@ def to_out(thread_id: str, state: dict, status: str, pending: PendingInfo | None
     两边都为空才是真没有（比如图还没跑到 intake）。
     """
     row = deps.get_ticket(thread_id) or {}
+    prompt_tokens = int(state.get("prompt_tokens") or 0)
+    completion_tokens = int(state.get("completion_tokens") or 0)
     return TicketOut(
         thread_id=thread_id,
         status=status,
@@ -74,4 +77,6 @@ def to_out(thread_id: str, state: dict, status: str, pending: PendingInfo | None
         reason=state.get("reason") or "",
         final=state.get("final"),
         pending=pending,
+        tokens=int(state.get("tokens") or 0),
+        cost_yuan=metrics.estimate_cost(prompt_tokens, completion_tokens),
     )

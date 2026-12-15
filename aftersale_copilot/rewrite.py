@@ -36,10 +36,11 @@
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import config
+from . import config, metrics, obs
 
 # --------------------------------------------------------------------------
 # 第一层：规则表
@@ -93,6 +94,8 @@ class Expansion:
     source: str = "off"  # off / rule / rule+llm / llm
     queries: list[str] = field(default_factory=list)
     tokens: int = 0  # LLM 改写的 token，由调用方累加进成本统计
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
     note: str = ""
 
     def as_dict(self) -> dict:
@@ -102,6 +105,8 @@ class Expansion:
             "source": self.source,
             "queries": list(self.queries),
             "tokens": self.tokens,
+            "prompt_tokens": self.prompt_tokens,
+            "completion_tokens": self.completion_tokens,
             "note": self.note,
         }
 
@@ -204,19 +209,36 @@ def _clean_llm_terms(raw: str) -> list[str]:
     return out[:MAX_TERMS]
 
 
-def _llm_terms(question: str) -> tuple[list[str], int]:
-    """问模型要术语。任何异常都降级成"不改写"，不让改写失败拖垮整张工单。"""
+def _llm_terms(question: str) -> tuple[list[str], int, int]:
+    """问模型要术语，返回 (术语, prompt_tokens, completion_tokens)。
+
+    任何异常都降级成"不改写"，不让改写失败拖垮整张工单——
+    改写只是增效层，不是必经之路。降级本身要留痕（日志 + 指标），
+    否则"改写怎么突然不生效了"只能靠猜。
+    """
+    started = time.perf_counter()
     try:
         from langchain_core.messages import HumanMessage, SystemMessage
 
         model = config.get_model("rewrite")
         system = _REWRITE_SYSTEM.format(vocab="\n".join(f"  - {t}" for t in _VOCAB))
         ai = model.invoke([SystemMessage(system), HumanMessage(question)])
-    except Exception:  # noqa: BLE001 - 降级路径，任何异常都不该冒泡
-        return [], 0
+    except Exception as exc:  # noqa: BLE001 - 降级路径，任何异常都不该冒泡
+        metrics.observe_degraded("rewrite")
+        obs.log("llm_degraded", component="rewrite", error=type(exc).__name__, ms=obs.elapsed_ms(started))
+        return [], 0, 0
     meta = getattr(ai, "usage_metadata", None) or {}
-    used = int(meta.get("input_tokens") or 0) + int(meta.get("output_tokens") or 0)
-    return _clean_llm_terms(_text_of(ai)), used
+    prompt = int(meta.get("input_tokens") or 0)
+    completion = int(meta.get("output_tokens") or 0)
+    metrics.record_llm_usage(prompt, completion, "rewrite")
+    obs.log(
+        "llm_call",
+        component="rewrite",
+        prompt_tokens=prompt,
+        completion_tokens=completion,
+        ms=obs.elapsed_ms(started),
+    )
+    return _clean_llm_terms(_text_of(ai)), prompt, completion
 
 
 # --------------------------------------------------------------------------
@@ -263,7 +285,7 @@ def expand(
 
     terms = rule_terms(q)
     source = "rule" if terms else "off"
-    tokens = 0
+    tokens = prompt_tokens = completion_tokens = 0
 
     want_llm = m == "llm" or (
         m == "auto"
@@ -277,7 +299,8 @@ def expand(
     )
 
     if want_llm:
-        extra, tokens = _llm_terms(q)
+        extra, prompt_tokens, completion_tokens = _llm_terms(q)
+        tokens = prompt_tokens + completion_tokens
         if extra:
             merged = terms + [t for t in extra if t not in terms]
             terms = merged[:MAX_TERMS]
@@ -293,7 +316,16 @@ def expand(
     note = ""
     if not terms:
         note = "无术语可补，原句检索" if m != "off" else "改写已关闭"
-    exp = Expansion(original=q, terms=terms, source=source, queries=queries, tokens=tokens, note=note)
+    exp = Expansion(
+        original=q,
+        terms=terms,
+        source=source,
+        queries=queries,
+        tokens=tokens,
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        note=note,
+    )
     return _remember(key, exp)
 
 

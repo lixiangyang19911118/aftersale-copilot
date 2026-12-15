@@ -40,3 +40,6 @@ class TicketOut(BaseModel):
     reason: str = ""
     final: str | None = None
     pending: PendingInfo | None = None
+    # 成本可追溯：每张工单消耗的 token 与估算费用。默认 0（规则模型/未调用模型时）。
+    tokens: int = 0
+    cost_yuan: float = 0.0

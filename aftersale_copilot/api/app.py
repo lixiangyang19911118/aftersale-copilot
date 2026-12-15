@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -20,7 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from .. import bus
+from .. import bus, metrics, obs
 from ..graph import ask, resume, thread_config
 from . import common, deps
 from .schemas import ApprovalIn, TicketIn, TicketOut
@@ -51,6 +52,57 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],
 )
+
+
+def _route_of(request: Request) -> str:
+    """指标标签用路由模板（/tickets/{thread_id}），不用真实路径。
+
+    否则每张工单一个 thread_id，指标标签基数无限增长——这是 Prometheus
+    最常见的"把监控自己打挂"的方式。匹配不到路由统一记成 unmatched。
+    """
+    route = request.scope.get("route")
+    path = getattr(route, "path", None)
+    return str(path) if path else "unmatched"
+
+
+@app.middleware("http")
+async def access_metrics(request: Request, call_next: Any) -> Any:
+    """所有 HTTP 请求的耗时 / 状态码埋点，一条横切逻辑覆盖全部路由。
+
+    注意：SSE（StreamingResponse）在这里量到的是"响应头发出至今"的时间，
+    不代表整条流的结束时间——流的完整耗时看 node_run 日志与 final 事件。
+    这是中间件计时的固有限制，不装作它测到了全过程。
+    """
+    started = time.perf_counter()
+    metrics.in_flight(1)
+    try:
+        response = await call_next(request)
+    except Exception:
+        duration = time.perf_counter() - started
+        route = _route_of(request)
+        metrics.observe_http(request.method, route, 500, duration)
+        obs.log(
+            "http",
+            method=request.method,
+            route=route,
+            status=500,
+            ms=round(duration * 1000, 1),
+        )
+        raise
+    finally:
+        metrics.in_flight(-1)
+
+    duration = time.perf_counter() - started
+    route = _route_of(request)
+    metrics.observe_http(request.method, route, response.status_code, duration)
+    obs.log(
+        "http",
+        method=request.method,
+        route=route,
+        status=response.status_code,
+        ms=round(duration * 1000, 1),
+    )
+    return response
 
 _DOCS_HTML = """<!DOCTYPE html>
 <html lang="zh-CN">
@@ -133,6 +185,20 @@ def health() -> dict:
     }
 
 
+@app.get("/metrics", include_in_schema=False)
+def prometheus_metrics() -> Response:
+    """Prometheus 抓取端点。文本格式（0.0.4），零依赖。
+
+    除了原始计数器/直方图，还带几条抓取时现算的派生 gauge
+    （copilot_qps / copilot_http_latency_p95_seconds / copilot_http_failure_rate /
+      copilot_tool_success_rate），方便人肉 curl 一眼看结论。
+    """
+    return Response(
+        content=metrics.render(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )
+
+
 @app.post("/tickets", response_model=TicketOut)
 def create_ticket(req: TicketIn, request: Request, response: Response) -> Any:
     """提交工单。
@@ -166,7 +232,7 @@ def create_ticket(req: TicketIn, request: Request, response: Response) -> Any:
         )
 
     try:
-        with deps.GRAPH_LOCK:
+        with obs.bind(thread_id), deps.GRAPH_LOCK:
             state = ask(graph, req.question, thread_id=thread_id, order_id=req.order_id)
     except Exception as e:  # noqa: BLE001 —— 上游异常必须翻译成人话再返回
         msg = common.explain(e)
@@ -256,7 +322,7 @@ def approve(thread_id: str, req: ApprovalIn) -> TicketOut:
         raise HTTPException(status_code=409, detail=f"工单当前状态为 {row['status']}，不可审批")
 
     try:
-        with deps.GRAPH_LOCK:
+        with obs.bind(thread_id), deps.GRAPH_LOCK:
             # 传 dict 而不是裸字符串：审批意见要跟着结论一起进图。
             # gate 两种形态都认，CLI 那边传 "approve" 仍然有效。
             state = resume(graph, {"action": req.action, "comment": req.comment}, thread_id)
