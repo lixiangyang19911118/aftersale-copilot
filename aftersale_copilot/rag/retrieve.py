@@ -125,3 +125,50 @@ def top_bm25_score(index: Index, query: str) -> float:
         return 0.0
     scores = index.bm25.get_scores(tokenize(query))
     return float(scores.max()) if len(scores) else 0.0
+
+
+def search_many(
+        index: Index,
+        embedder: Embedder,
+        queries: list[str],
+        mode: str = "hybrid",
+        k: int = config.TOP_K,
+        candidate_k: int = config.CANDIDATE_K,
+) -> list[Hit]:
+    """多检索式一起查，再按名次融合。用于「原句 + 改写句」并行召回。
+
+    为什么不是只查改写后那句：改写可能写丢实体（型号、类目、金额），
+    而实体恰恰是 BM25 最准的部分。两路都查等于取并集，只做加法不做减法。
+
+    融合仍用 RRF，理由和单查询时一样：两路的分数量纲不可比，
+    而名次是可比。两路都排在前面的片段会被额外加权 ——
+    这正是我们想要的"原句和术语改写互相印证"。
+    """
+    return search_many_detail(index, embedder, queries, mode=mode, k=k, candidate_k=candidate_k)[0]
+
+
+def search_many_detail(
+        index: Index,
+        embedder: Embedder,
+        queries: list[str],
+        mode: str = "hybrid",
+        k: int = config.TOP_K,
+        candidate_k: int = config.CANDIDATE_K,
+) -> tuple[list[Hit], list[list[Hit]]]:
+    """同 search_many，但把「每个检索式各自召回了什么」也返回。
+
+    为什么要这份明细：拒答闸门必须只看**原句**的向量分。
+    改写句里的术语是我们自己塞进去的，用它的分数做闸门等于自己给自己
+    出证明——问「今天天气怎么样」时模型只要误吐一个"退货"，
+    闸门就会被自己的注入骗过去。信号必须来自用户，不能来自我们。
+    """
+    uniq = [q for q in dict.fromkeys(q.strip() for q in queries if q and q.strip())]
+    if not uniq:
+        return [], []
+    lists = [
+        search(index, embedder, q, mode=mode, k=candidate_k, candidate_k=candidate_k)
+        for q in uniq
+    ]
+    if len(uniq) == 1:
+        return lists[0][:k], lists
+    return _rrf([lst for lst in lists if lst])[:k], lists

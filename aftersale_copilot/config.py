@@ -23,6 +23,9 @@ __all__ = [
     "MAX_TURNS",
     "DECIDER",
     "POLICY_TOP_K",
+    "POLICY_SEARCH_MODE",
+    "POLICY_VECTOR_FLOOR",
+    "QUERY_REWRITE",
     "DEFAULT_MODEL",
     "ENV_PATH",
     "get_model",
@@ -50,8 +53,34 @@ MAX_TURNS = int(os.getenv("COPILOT_MAX_TURNS", "6"))
 # 保留 rule 不是为了兜底，是为了"对比"——没有基线，你说不清模型到底带来了多少增益。
 DECIDER = os.getenv("COPILOT_DECIDER", "llm").strip().lower()
 
-# 政策检索取几条。取证阶段塞太多会稀释模型注意力，3 条足够定位到具体条款。
-POLICY_TOP_K = int(os.getenv("COPILOT_POLICY_TOP_K", "3"))
+# 政策检索取几条。取证阶段塞太多会稀释模型注意力，但取太少会截断长尾条款。
+# 实测证据（"我刻了字的水杯不想要了，能退吗"）：
+#   正确的「03-定制与个性化商品规则」在 vector 里排第 6、hybrid 里进不了前 10，
+#   k=3 时必然漏，模型只能判"资料不足"转人工。
+# 所以这里取 5，且评估必须用同一个 k —— 评估口径比生产宽松，数字再漂亮也没意义。
+POLICY_TOP_K = int(os.getenv("COPILOT_POLICY_TOP_K", "5"))
+
+# 检索模式。默认 hybrid，因为单靠 BM25 吃不到 embedding 的语义能力
+# （"刻了字能不能退"匹配不到"定制商品规则"这种词面鸿沟）。
+# 代价是每次检索多一次 embedding 往返（实测中位 392ms）。
+# 想省这 400ms 可以设成 bm25，但那样 vector/hybrid 的实验结论对线上无效。
+POLICY_SEARCH_MODE = os.getenv("COPILOT_POLICY_MODE", "hybrid").strip().lower()
+
+# 「资料不足」的向量闸门。为什么需要它：BM25 检索词面零命中时返回空列表，
+# 这个"空"就是下游的"资料不足"信号；但向量检索永远返回 top-k，没有空的可能，
+# 于是切到 hybrid 之后这个信号就断了——"今天天气怎么样"会拿到 5 条政策片段。
+# 阈值实测（智谱 embedding-3）：完全无关问题余弦 0.33~0.45，真可答题 0.57~0.73。
+# 只在 BM25 也零命中时才看它，所以不会误伤纯同义改写（那种 query 向量分很高）。
+POLICY_VECTOR_FLOOR = float(os.getenv("COPILOT_POLICY_VECTOR_FLOOR", "0.5"))
+
+# 查询改写：把口语翻成政策术语后再检索。这是唯一能解决「刻了字能不能退」
+# 那类问题的层——换 embedding、调 k、上 hybrid 全都无效，因为那是词表鸿沟。
+#   off   不改写（对照组）
+#   rule  只走规则表，零成本、可解释
+#   auto  规则表优先，没命中且有售后气味才问 LLM（默认）
+#   llm   直接问 LLM（做 A/B 用）
+# 注意改写是「追加」不是「替换」：原句不删，术语补在后面，检索侧再做合并。
+QUERY_REWRITE = os.getenv("COPILOT_QUERY_REWRITE", "auto").strip().lower()
 
 
 def ensure_dirs() -> None:

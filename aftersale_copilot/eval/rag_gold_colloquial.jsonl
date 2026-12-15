@@ -1,0 +1,42 @@
+{"id": "c01", "question": "我刻了字的水杯不想要了，能退吗", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "刻字=定制，无理由退货不支持"}
+{"id": "c02", "question": "桃子到货烂了一半，咋整", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "口语质量问题，生鲜按质量问题处理"}
+{"id": "c03", "question": "草莓到家全蔫了还能赔吗", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "蔫了是语料里明写的口语描述"}
+{"id": "c04", "question": "冻虾到手都化开了，能退不", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "化冻属质量问题"}
+{"id": "c05", "question": "冰箱送来把包装箱扔了，现在要退得扣我多少钱", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则"], "note": "包装缺失扣订单金额3%~5%"}
+{"id": "c06", "question": "洗衣机装好了才发现嗡嗡响，能换吗", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则", "09-质量问题认定"], "note": "大件15日内可退、1年内换修"}
+{"id": "c07", "question": "沙发太大抬不进楼，我退货的话上楼费谁掏", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则"], "note": "大件上楼费"}
+{"id": "c08", "question": "海淘的奶粉能七天无理由吗", "answerable": true, "relevant_docs": ["05-跨境商品规则"], "note": "跨境原则上不支持无理由"}
+{"id": "c09", "question": "保税仓买的面膜还没拆能退吗", "answerable": true, "relevant_docs": ["05-跨境商品规则"], "note": "保税仓未清关未拆封7日内可退"}
+{"id": "c10", "question": "国外直邮的包包有股味道能退吗", "answerable": true, "relevant_docs": ["05-跨境商品规则"], "note": "直邮只支持质量问题售后"}
+{"id": "c11", "question": "退回去的快递费到底我出还是店家出", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "运费承担划分"}
+{"id": "c12", "question": "我买错颜色了，来回的钱谁付", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "消费者自身原因由消费者承担"}
+{"id": "c13", "question": "东西是坏的，寄回去还要我掏钱吗", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "质量问题由商家承担"}
+{"id": "c14", "question": "送的那个杯子要一起寄回去吗", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "赠品应一并退回"}
+{"id": "c15", "question": "赠品我用过了退不了，那要扣多少", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "按市场价70%扣"}
+{"id": "c16", "question": "凑单满三百减五十，我退一件不就没到门槛了，会怎样", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "部分退货不满足门槛需扣回全部满减"}
+{"id": "c17", "question": "专票能不能退了重开成普票", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "专票需确认红冲"}
+{"id": "c18", "question": "退款打回卡里得等几天", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "银行卡1~7个工作日"}
+{"id": "c19", "question": "钱退到支付宝多久能看见", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "第三方支付1~3个工作日"}
+{"id": "c20", "question": "一单三件只退一件，钱按什么算", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "部分退款按实付金额"}
+{"id": "c21", "question": "客服说超过48小时了不认质量问题，凭什么", "answerable": true, "relevant_docs": ["09-质量问题认定"], "note": "48小时举证时限"}
+{"id": "c22", "question": "要拍什么材料才算证明东西是坏的", "answerable": true, "relevant_docs": ["09-质量问题认定"], "note": "举证材料清单"}
+{"id": "c23", "question": "双11买的东西过了七天还能退吗", "answerable": true, "relevant_docs": ["10-大促期间特别规则"], "note": "促销期无理由延长至15日"}
+{"id": "c24", "question": "618的单子退货期限是不是比平时长", "answerable": true, "relevant_docs": ["10-大促期间特别规则"], "note": "促销期延长"}
+{"id": "c25", "question": "双12买的生鲜是不是也能延到十五天", "answerable": true, "relevant_docs": ["10-大促期间特别规则"], "note": "生鲜不适用延长，仍48小时"}
+{"id": "c26", "question": "我是plus会员，退货是不是能多放几天", "answerable": true, "relevant_docs": ["11-会员权益"], "note": "PLUS无理由30日"}
+{"id": "c27", "question": "一年198那个会员有啥退货上的好处", "answerable": true, "relevant_docs": ["11-会员权益"], "note": "PLUS权益清单"}
+{"id": "c28", "question": "会员能免费叫人来取件吗", "answerable": true, "relevant_docs": ["11-会员权益"], "note": "每年12次免费上门取件"}
+{"id": "c29", "question": "跟店家谈不拢，怎么办", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "可申请平台介入"}
+{"id": "c30", "question": "商家一直不理我，怎么让平台插手", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "平台介入流程与材料"}
+{"id": "c31", "question": "金额大的纠纷是不是要往上交", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "超5000元升级高级客服"}
+{"id": "c32", "question": "定了做的柜子不想要了，定金能退吗", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "消费者违约定金不退"}
+{"id": "c33", "question": "定制的相册把我名字印错了，能全款退吗", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "商家责任全额退款"}
+{"id": "c34", "question": "手滑多下了一单，能退吗", "answerable": true, "relevant_docs": ["01-退货总则", "06-运费承担规则"], "note": "重复下单属消费者原因"}
+{"id": "c35", "question": "东西跟图片颜色差太多，这算质量问题吗", "answerable": true, "relevant_docs": ["09-质量问题认定"], "note": "与描述不符属质量问题"}
+{"id": "c36", "question": "洗衣液漏了一箱子，谁赔", "answerable": true, "relevant_docs": ["09-质量问题认定", "06-运费承担规则"], "note": "破损举证与运费承担"}
+{"id": "c37", "question": "买的手机开不了机，他们说只能修不给退", "answerable": true, "relevant_docs": ["09-质量问题认定", "01-退货总则"], "note": "无法开机属质量问题"}
+{"id": "c38", "question": "想开张能报销的那种票，怎么弄", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "专票需完整开票信息"}
+{"id": "c39", "question": "东西还没到我就点了拒收，钱会自动退回来吗", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "拒收与拦截"}
+{"id": "c40", "question": "你们家能不能便宜点，给个内部价", "answerable": false, "relevant_docs": [], "note": "不可答：议价，政策库没写"}
+{"id": "c41", "question": "帮我查下快递现在到哪了", "answerable": false, "relevant_docs": [], "note": "不可答：物流查询，政策库没写"}
+{"id": "c42", "question": "能不能改成明天下午送", "answerable": false, "relevant_docs": [], "note": "不可答：改配送时间，政策库没写"}

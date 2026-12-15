@@ -135,6 +135,7 @@ def policy_search(query: str) -> str:
     """检索售后政策条款。输入是自然语言问题，返回若干带 [文档#小节] 出处的政策片段。
 
     只返回条款原文，不做总结、不给结论——结论由决策节点负责。
+    输入可以直接用用户原话，检索前会自动把口语翻成政策术语。
     """
     hits = search_policy_hits(query)
     if not hits:
@@ -147,18 +148,65 @@ def search_policy_hits(query: str) -> list[dict]:
 
     节点用它拿结构化结果；工具 policy_search 只是它的字符串外壳。
     """
-    from .rag.retrieve import search
+    return search_policy_with_meta(query)[0]
+
+
+def search_policy_with_meta(query: str) -> tuple[list[dict], dict]:
+    """检索 + 改写，返回 (命中列表, 改写记录)。
+
+    改写记录要进审计日志：一个工单为什么召回到这几条条款，
+    和「它把用户原话改写成了什么」直接相关。不记下来，出问题时查不清
+    到底是改写编错了，还是检索排错了。
+    """
+    from . import rewrite
+    from .rag.retrieve import search_many_detail, top_bm25_score
 
     idx, embedder = _policy_index()
-    hits = search(idx, embedder, query, mode="bm25", k=config.POLICY_TOP_K)
+    bm25_orig = top_bm25_score(idx, query)
+    exp = rewrite.expand(query, bm25_score=bm25_orig)
+
+    merged, parts = search_many_detail(
+        idx,
+        embedder,
+        exp.queries,
+        mode=config.POLICY_SEARCH_MODE,
+        k=config.POLICY_TOP_K,
+    )
+    orig_hits = parts[0] if parts else []
+    vector_orig = max((h.vector_raw for h in orig_hits), default=0.0)
+    meta = exp.as_dict() | {
+        "bm25_original": round(bm25_orig, 4),
+        "vector_original": round(vector_orig, 4),
+        "hits": len(merged),
+    }
+
+    # ── 「资料不足」判定 ──────────────────────────────────────────────
+    # 必须显式判定，不能指望检索返回空列表：向量检索永远返回 top-k。
+    #
+    # 只用两类信号，且都必须是**用户给的**：
+    #   · 词面：原句 BM25，或原句 + 规则术语的 BM25（规则只在用户说了
+    #     售后词时才触发，算用户侧证据）
+    #   · 语义：**原句**的余弦分
+    #
+    # 绝不能用改写句的分数。术语是我们塞进去的，拿它做闸门等于自己给
+    # 自己出证明——「今天天气怎么样」只要模型误吐一个"退货"就能蒙过闸门。
+    if not merged:
+        return [], meta
+    lexical = bm25_orig
+    rule_terms = rewrite.rule_terms(query)
+    if rule_terms:
+        lexical = max(lexical, top_bm25_score(idx, f"{query} {' '.join(rule_terms)}"))
+    if lexical <= 0.0 and vector_orig < config.POLICY_VECTOR_FLOOR:
+        return [], meta
+
     return [
         {
             "citation": h.chunk.citation,
             "text": h.chunk.text.strip(),
             "score": round(float(h.score), 4),
         }
-        for h in hits
-    ]
+        for h in merged
+    ], meta
 
 
 TOOLS = [get_order, policy_search]

@@ -27,7 +27,7 @@ from langgraph.types import Send, interrupt
 
 from . import config, policy
 from .prompts import AGENT_SYSTEM, decide_prompt
-from .tools import get_order, search_policy_hits
+from .tools import get_order, search_policy_with_meta
 
 _ORDER_ID = re.compile(r"\bA\d{4}\b", re.IGNORECASE)
 
@@ -115,13 +115,32 @@ def fetch_order(state: dict) -> dict:
 
 
 def search_policy(state: dict) -> dict:
+    """调政策检索，填 state["policy_hits"]。
+
+    契约：
+      · 命中 → policy_hits 是 list[dict]，trace 里带上命中的 top 出处
+      · 未命中 → policy_hits 为空 list，trace 状态 "miss"
+      · 改写用掉 token 时要累加进 tokens 通道，否则成本统计会静默少算
+    """
     question = state.get("question") or ""
-    hits = search_policy_hits(question)
+    hits, meta = search_policy_with_meta(question)
+    # 改写痕迹进审计日志。这是排障的关键字段：命中不对时，
+    # 先看是"话被改写歪了"还是"检索本身排错了"，两者修法完全不同。
+    how = f"（改写：{' + '.join(meta['terms'])}）" if meta.get("terms") else ""
     if not hits:
-        return {"policy_hits": [], "trace": _trace("search_policy", "miss", "政策库无命中")}
+        return {
+            "policy_hits": [],
+            "tokens": meta.get("tokens", 0),
+            "trace": _trace("search_policy", "miss", f"政策库无命中{how}"),
+        }
     return {
         "policy_hits": hits,
-        "trace": _trace("search_policy", "ok", f"命中 {len(hits)} 条，top={hits[0]['citation']}"),
+        "tokens": meta.get("tokens", 0),
+        "trace": _trace(
+            "search_policy",
+            "ok",
+            f"命中 {len(hits)} 条，top={hits[0]['citation']}{how}",
+        ),
     }
 
 

@@ -36,3 +36,183 @@
 {"id": "q36", "question": "冰箱送上门要另外给钱吗？", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则"], "note": "难样本：上楼费"}
 {"id": "q37", "question": "生日蛋糕送到时化了一半，怎么办？", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "难样本：需判断「蛋糕」属于烘焙现制"}
 {"id": "q38", "question": "会员积分可以转给朋友吗？", "answerable": false, "relevant_docs": [], "note": "政策未覆盖积分转让"}
+{"id": "q39", "question": "签收时间到底按哪天算？快递放驿站那天还是我去取那天？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "基础｜妥投时间，不按实际取件"}
+{"id": "q40", "question": "商品有质量问题，签收 20 天了还能退吗？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "基础｜质量问题 15 日，超了按三包"}
+{"id": "q41", "question": "三包说的 7 天退 15 天换、保修期修，是怎么分的？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "基础｜三包分档"}
+{"id": "q42", "question": "签收第 12 天申请无理由退货，能退多少钱？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "基础｜8-15 天退 70%"}
+{"id": "q43", "question": "签收第 3 天退货，是全额退吗？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "基础｜7 天内全额"}
+{"id": "q44", "question": "包装被我拆开了还能无理由退吗？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "基础｜完好要求，需包装齐全"}
+{"id": "q45", "question": "手机开机激活过了，还能七天无理由吗？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "基础｜已激活电子设备视为不完好"}
+{"id": "q46", "question": "内衣拆封了还能退吗？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "基础｜已拆封贴身用品不完好"}
+{"id": "q47", "question": "化妆品我用过两次了还能退吗？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "基础｜已使用化妆品不完好"}
+{"id": "q48", "question": "我买的电子书和下载的软件能退吗？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "基础｜在线下载/拆封音像软件不适用"}
+{"id": "q49", "question": "订的报纸不想要了能退吗？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "基础｜报纸期刊不适用无理由"}
+{"id": "q50", "question": "商品页面写了不支持退货，我还能退吗？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "基础｜购买时确认不宜退货的不适用"}
+{"id": "q51", "question": "退款金额里包含当初付的运费吗？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "基础｜退款不含运费"}
+{"id": "q52", "question": "商家发错货了，签收 20 天还能全额退吗？", "answerable": true, "relevant_docs": ["01-退货总则"], "note": "多跳｜商家原因不受比例与期限限制"}
+{"id": "q53", "question": "车厘子到货一半是软的，怎么处理？", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "基础｜生鲜质量问题"}
+{"id": "q54", "question": "买的帝王蟹送到是死的，能赔吗？", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "基础｜死蟹按质量问题"}
+{"id": "q55", "question": "冷冻虾仁到货已经化冻了，能退吗？", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "基础｜化冻按质量问题"}
+{"id": "q56", "question": "生鲜说坏了，需要提供什么证明材料？", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "基础｜照片或开箱视频"}
+{"id": "q57", "question": "生鲜 30 块钱坏了，能不能不寄回去直接退款？", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "基础｜低于 50 元仅退款，24 小时内处理"}
+{"id": "q58", "question": "生鲜 80 元的质量问题，谁确认？", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "基础｜超 50 元需商家客服确认"}
+{"id": "q59", "question": "冷链中途断了导致变质，损失算谁的？", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "基础｜平台承担，看温控记录"}
+{"id": "q60", "question": "我出差没及时取件，东西坏了算谁的？", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "基础｜消费者承担"}
+{"id": "q61", "question": "生鲜有质量问题要把东西寄回去吗？", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "基础｜优先退款不要求退回"}
+{"id": "q62", "question": "蔬菜收到蔫了发黄，算质量问题吗？", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "基础｜口语描述均按质量问题"}
+{"id": "q63", "question": "生鲜超过 48 小时了，但能证明是商品本身的问题，还能申请吗？", "answerable": true, "relevant_docs": ["02-生鲜类目规则"], "note": "边界｜能证明系本身缺陷的除外"}
+{"id": "q64", "question": "定制裙子商家做错颜色了，怎么办？", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "基础｜未按确认单生产可退"}
+{"id": "q65", "question": "定制相册印错照片了，能退吗？", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "基础｜商家责任可退"}
+{"id": "q66", "question": "定制的杯子运输途中磕坏了谁负责？", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "基础｜运输损坏商家担运费"}
+{"id": "q67", "question": "商家原因导致的定制退货，运费谁出？", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "基础｜商家承担往返"}
+{"id": "q68", "question": "定制商品退款要多久才能处理完？", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "基础｜5 个工作日内重做或退款"}
+{"id": "q69", "question": "我自己把尺寸报错了想退货，可以吗？", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "基础｜商家可拒绝，协商扣费"}
+{"id": "q70", "question": "定制协商退货，最多能扣我多少钱？", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "基础｜不超订单 50%"}
+{"id": "q71", "question": "定制付了定金我又不想要了，定金退吗？", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "基础｜消费者违约不退"}
+{"id": "q72", "question": "定制商家收了定金不做货了，怎么算？", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "基础｜双倍返还"}
+{"id": "q73", "question": "定制的东西有质量缺陷，能要求重做吗？", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "基础｜可退可重做"}
+{"id": "q74", "question": "下单定制之前商家要不要再跟我确认一次？", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "基础｜生产前二次确认"}
+{"id": "q75", "question": "定制家具到家发现开裂了算谁的？", "answerable": true, "relevant_docs": ["03-定制与个性化商品规则"], "note": "基础｜质量缺陷，商家责任"}
+{"id": "q76", "question": "多重或者多大才算大件商品？", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则"], "note": "基础｜30kg 或 1.5 米"}
+{"id": "q77", "question": "电视算大件吗？", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则"], "note": "基础｜在类目范围内"}
+{"id": "q78", "question": "大件送货后多久上门安装？", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则"], "note": "基础｜配送后 48 小时内"}
+{"id": "q79", "question": "安装时间想改，要提前多久说？", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则"], "note": "基础｜提前 24 小时"}
+{"id": "q80", "question": "大件退货对包装有什么要求？", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则"], "note": "基础｜原厂泡沫木架说明书齐全"}
+{"id": "q81", "question": "已经装好的大件谁来拆？", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则"], "note": "基础｜服务商拆卸，费用由责任方承担"}
+{"id": "q82", "question": "大件无理由退货运费大概多少？", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则"], "note": "基础｜同城 100 起"}
+{"id": "q83", "question": "大件退货时，之前付的上楼费能退吗？", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则"], "note": "基础｜上楼费安装费不退"}
+{"id": "q84", "question": "大件有质量问题，拆装费谁出？", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则"], "note": "基础｜商家承担"}
+{"id": "q85", "question": "洗衣机签收 8 个月了出故障，能换吗？", "answerable": true, "relevant_docs": ["04-大件与安装类商品规则"], "note": "难样本｜15 日到 1 年可换或修"}
+{"id": "q86", "question": "保税仓买的保健品拆封了能退吗？", "answerable": true, "relevant_docs": ["05-跨境商品规则"], "note": "基础｜未清关未拆封才可退"}
+{"id": "q87", "question": "跨境退货需要我提供身份证吗？", "answerable": true, "relevant_docs": ["05-跨境商品规则"], "note": "基础｜配合海关申报"}
+{"id": "q88", "question": "保税仓退货的退款多久能到？", "answerable": true, "relevant_docs": ["05-跨境商品规则"], "note": "基础｜入仓复检后 7 个工作日"}
+{"id": "q89", "question": "海外直邮的东西到了是坏的，怎么申请？", "answerable": true, "relevant_docs": ["05-跨境商品规则"], "note": "基础｜7 日内照片凭证"}
+{"id": "q90", "question": "跨境退货运费之外，交的税能退吗？", "answerable": true, "relevant_docs": ["05-跨境商品规则"], "note": "多跳｜保税仓可申请退税，直邮不退"}
+{"id": "q91", "question": "海淘的手表能七天无理由吗？", "answerable": true, "relevant_docs": ["05-跨境商品规则"], "note": "基础｜原则上不适用"}
+{"id": "q92", "question": "跨境渠道能买到处方药吗？", "answerable": true, "relevant_docs": ["05-跨境商品规则"], "note": "基础｜禁限售，个人自用合理数量"}
+{"id": "q93", "question": "保税仓发货是什么意思？跟直邮有啥不一样？", "answerable": true, "relevant_docs": ["05-跨境商品规则"], "note": "基础｜两种跨境方式"}
+{"id": "q94", "question": "跨境的商品我一下单就等于同意不退货了吗？", "answerable": true, "relevant_docs": ["05-跨境商品规则"], "note": "边界｜下单即视为同意"}
+{"id": "q95", "question": "海外直邮的东西商家发错了，能退吗？", "answerable": true, "relevant_docs": ["05-跨境商品规则"], "note": "基础｜错发可申请售后"}
+{"id": "q96", "question": "退货运费谁出，是看退货时间还是看原因？", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "基础｜看原因不看期限"}
+{"id": "q97", "question": "我买错型号了，退货运费谁出？", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "基础｜消费者"}
+{"id": "q98", "question": "重复下单了退掉一个，运费谁出？", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "基础｜消费者自身原因"}
+{"id": "q99", "question": "我收货地址填错被退回了，运费算谁的？", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "基础｜消费者"}
+{"id": "q100", "question": "收到的东西和描述颜色不一样，退货的运费谁出？", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "基础｜商家承担"}
+{"id": "q101", "question": "少发了一件，退货的运费谁出？", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "基础｜漏发商家承担"}
+{"id": "q102", "question": "我自己找快递寄回，运费能报多少？", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "基础｜凭票据上限 25 元/单"}
+{"id": "q103", "question": "我买了运费险，无理由退货的运费谁赔？", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "基础｜保险公司按保单"}
+{"id": "q104", "question": "质量问题的退货，运费险会赔吗？", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "基础｜不覆盖，商家直接承担"}
+{"id": "q105", "question": "我没理由就是不想要了，拒收快递运费谁出？", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "基础｜无正当理由拒收，往返消费者"}
+{"id": "q106", "question": "东西还在路上没签收，能申请拦截退款吗？", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "基础｜可拦截，费用平台承担"}
+{"id": "q107", "question": "拦截没成功东西还是送来了，怎么办？", "answerable": true, "relevant_docs": ["06-运费承担规则"], "note": "基础｜可拒收按拒收流程"}
+{"id": "q108", "question": "赠品我用掉了，退款时会扣钱吗？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "基础｜按市场价 70% 扣"}
+{"id": "q109", "question": "赠品弄丢了，按什么价扣？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "基础｜按赠品标价"}
+{"id": "q110", "question": "满减订单退其中一件，退款金额怎么算？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "基础｜实付减分摊优惠"}
+{"id": "q111", "question": "退完之后订单不满满减门槛了，会怎样？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "基础｜扣回全部满减"}
+{"id": "q112", "question": "用掉的优惠券退货后会还给我吗？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "基础｜未过期未使用则退回"}
+{"id": "q113", "question": "券已经过期了，能补发吗？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "基础｜过期不补发"}
+{"id": "q114", "question": "抵扣的积分会退回来吗？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "基础｜原路退回"}
+{"id": "q115", "question": "红包过期了还能退吗？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "基础｜过期作废"}
+{"id": "q116", "question": "一单里券、积分、满减都用了，退货先扣哪一项？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "基础｜赠品→红包→券→满减"}
+{"id": "q117", "question": "刚买完就降价了，我该退货重下单还是价保？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "基础｜二者不可同时主张"}
+{"id": "q118", "question": "已经申请过价保了，现在退货按哪个金额退？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "边界｜按价保后实付金额"}
+{"id": "q119", "question": "满减的优惠是怎么分摊到每件商品上的？", "answerable": true, "relevant_docs": ["07-赠品与满减优惠"], "note": "基础｜按金额占比分摊"}
+{"id": "q120", "question": "电子普票退货需要我自己去作废吗？", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "基础｜系统自动红冲"}
+{"id": "q121", "question": "专用发票红冲要谁来确认？", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "基础｜消费者确认，未确认暂缓"}
+{"id": "q122", "question": "发票已经拿去报销了，还能退款吗？", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "基础｜可拒绝或要退回证明"}
+{"id": "q123", "question": "退款能退到我另一张卡上吗？", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "基础｜原路返回"}
+{"id": "q124", "question": "微信付的款，退回来要几天？", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "基础｜1~3 个工作日"}
+{"id": "q125", "question": "用余额付的退款快不快？", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "基础｜即时退回余额"}
+{"id": "q126", "question": "分期买的东西怎么退？", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "基础｜先结清分期，冲抵剩余期数"}
+{"id": "q127", "question": "商家同意了之后，平台多久发起退款？", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "基础｜24 小时内"}
+{"id": "q128", "question": "一单三件只退一件可以吗？", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "基础｜支持部分退款"}
+{"id": "q129", "question": "我那张银行卡已经注销了，退款会失败吗？", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "基础｜转余额退款并短信通知"}
+{"id": "q130", "question": "开专用发票要填哪些信息？", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "基础｜公司名/税号/地址电话/开户行账号"}
+{"id": "q131", "question": "你们能开纸质发票吗？", "answerable": true, "relevant_docs": ["08-发票与退款路径"], "note": "基础｜只支持电子发票"}
+{"id": "q132", "question": "按键失灵算质量问题吗？", "answerable": true, "relevant_docs": ["09-质量问题认定"], "note": "基础｜功能异常属于"}
+{"id": "q133", "question": "正常用了两年掉漆，能算质量问题退货吗？", "answerable": true, "relevant_docs": ["09-质量问题认定"], "note": "基础｜正常磨损不算"}
+{"id": "q134", "question": "我自己不小心摔坏了，能退吗？", "answerable": true, "relevant_docs": ["09-质量问题认定"], "note": "基础｜使用不当不算"}
+{"id": "q135", "question": "外壳有一道划痕但机器能用，能退吗？", "answerable": true, "relevant_docs": ["09-质量问题认定"], "note": "边界｜不影响使用一般不认定，可协商补偿"}
+{"id": "q136", "question": "我说是质量问题，需要拿什么证明？", "answerable": true, "relevant_docs": ["09-质量问题认定"], "note": "基础｜照片视频/品牌售后/第三方报告"}
+{"id": "q137", "question": "质量问题必须 48 小时内提出吗？超了就不管了？", "answerable": true, "relevant_docs": ["09-质量问题认定"], "note": "基础｜超时可要求补充说明"}
+{"id": "q138", "question": "我能证明是交付时就坏的，超过 48 小时还受理吗？", "answerable": true, "relevant_docs": ["09-质量问题认定"], "note": "边界｜不受时限限制"}
+{"id": "q139", "question": "认定为质量问题后，我可以要求怎么处理？", "answerable": true, "relevant_docs": ["09-质量问题认定"], "note": "基础｜退换修三选一"}
+{"id": "q140", "question": "质量问题换货，来回运费谁出？", "answerable": true, "relevant_docs": ["09-质量问题认定", "06-运费承担规则"], "note": "多跳｜商家承担"}
+{"id": "q141", "question": "保修期内维修要收钱吗？", "answerable": true, "relevant_docs": ["09-质量问题认定"], "note": "基础｜免费"}
+{"id": "q142", "question": "商家不承认是质量问题，怎么办？", "answerable": true, "relevant_docs": ["09-质量问题认定"], "note": "基础｜申请平台介入裁定"}
+{"id": "q143", "question": "快递把东西摔坏了，算质量问题吗？", "answerable": true, "relevant_docs": ["09-质量问题认定", "06-运费承担规则"], "note": "多跳｜属于，物流责任方承担"}
+{"id": "q144", "question": "哪些活动期间算促销期？", "answerable": true, "relevant_docs": ["10-大促期间特别规则"], "note": "基础｜618/双11/双12/年货节等"}
+{"id": "q145", "question": "双 12 买的，第 20 天还能无理由退吗？", "answerable": true, "relevant_docs": ["10-大促期间特别规则", "01-退货总则"], "note": "基础｜延长至 15 日，20 天超期"}
+{"id": "q146", "question": "促销期买的东西有质量问题，多久内能退？", "answerable": true, "relevant_docs": ["10-大促期间特别规则"], "note": "基础｜延长至 30 日"}
+{"id": "q147", "question": "促销期间定制商品的无理由退货期会延长吗？", "answerable": true, "relevant_docs": ["10-大促期间特别规则", "03-定制与个性化商品规则"], "note": "多跳｜不延长"}
+{"id": "q148", "question": "促销期跨境商品跟着延长吗？", "answerable": true, "relevant_docs": ["10-大促期间特别规则", "05-跨境商品规则"], "note": "多跳｜不延长"}
+{"id": "q149", "question": "促销期申请平台介入要等几个工作日？", "answerable": true, "relevant_docs": ["10-大促期间特别规则"], "note": "基础｜放宽至 5 个工作日"}
+{"id": "q150", "question": "618 买的东西，活动结束后降价能价保吗？", "answerable": true, "relevant_docs": ["10-大促期间特别规则"], "note": "基础｜不适用价保"}
+{"id": "q151", "question": "我是 PLUS，又在双 11 买的，期限能叠成 45 天吗？", "answerable": true, "relevant_docs": ["11-会员权益", "10-大促期间特别规则"], "note": "边界｜取长不叠加，30 日"}
+{"id": "q152", "question": "618 买的生鲜坏了，48 小时时限会放宽吗？", "answerable": true, "relevant_docs": ["10-大促期间特别规则", "02-生鲜类目规则"], "note": "多跳｜仍 48 小时"}
+{"id": "q153", "question": "促销期的起止时间以什么为准？", "answerable": true, "relevant_docs": ["10-大促期间特别规则"], "note": "基础｜活动页面公示"}
+{"id": "q154", "question": "PLUS 会员一年多少钱？", "answerable": true, "relevant_docs": ["11-会员权益"], "note": "基础｜198 元"}
+{"id": "q155", "question": "PLUS 的质量问题退货期是多久？", "answerable": true, "relevant_docs": ["11-会员权益"], "note": "基础｜60 日"}
+{"id": "q156", "question": "PLUS 一年能免费上门取件几次？", "answerable": true, "relevant_docs": ["11-会员权益"], "note": "基础｜12 次"}
+{"id": "q157", "question": "PLUS 找客服多久能回？", "answerable": true, "relevant_docs": ["11-会员权益"], "note": "基础｜30 秒内"}
+{"id": "q158", "question": "普通会员能享受期限延长吗？", "answerable": true, "relevant_docs": ["11-会员权益"], "note": "基础｜不享受"}
+{"id": "q159", "question": "PLUS 买生鲜，48 小时能延长吗？", "answerable": true, "relevant_docs": ["11-会员权益", "02-生鲜类目规则"], "note": "多跳｜不适用会员权益"}
+{"id": "q160", "question": "标了不参与会员权益的特价品，PLUS 能延长吗？", "answerable": true, "relevant_docs": ["11-会员权益"], "note": "基础｜不能"}
+{"id": "q161", "question": "PLUS 中途退订，年费怎么算？", "answerable": true, "relevant_docs": ["11-会员权益"], "note": "基础｜按未使用月份比例退"}
+{"id": "q162", "question": "免费取件用了五次再退订，会扣钱吗？", "answerable": true, "relevant_docs": ["11-会员权益"], "note": "基础｜超 3 次扣相应成本"}
+{"id": "q163", "question": "平台改了会员权益，我今年买的年费受影响吗？", "answerable": true, "relevant_docs": ["11-会员权益"], "note": "基础｜当期不受影响"}
+{"id": "q164", "question": "PLUS 退订后已经用过的权益会被追回吗？", "answerable": true, "relevant_docs": ["11-会员权益"], "note": "边界｜已使用的不追回"}
+{"id": "q165", "question": "跟商家谈不拢，下一步该走什么流程？", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "基础｜协商→平台介入→裁定→外部"}
+{"id": "q166", "question": "商家还没拒绝，我能直接申请平台介入吗？", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "边界｜需在商家拒绝后"}
+{"id": "q167", "question": "申请平台介入要交哪些材料？", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "基础｜订单号/描述/举证/沟通记录"}
+{"id": "q168", "question": "平台裁定了，商家必须照做吗？", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "基础｜有约束力，48 小时内执行"}
+{"id": "q169", "question": "商家就是不执行裁定，怎么办？", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "基础｜平台先行赔付，扣保证金"}
+{"id": "q170", "question": "金额多大要升级到高级客服？", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "基础｜超 5000 元"}
+{"id": "q171", "question": "商品有安全隐患，是不是要升级处理？", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "基础｜涉及人身安全应升级"}
+{"id": "q172", "question": "同一家店一个月被投诉三次会怎样？", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "基础｜升级高级客服"}
+{"id": "q173", "question": "平台介入一般几个工作日给结果？", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "基础｜3 个工作日，促销期 5"}
+{"id": "q174", "question": "不服裁定想打官司，去哪个法院？", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "基础｜平台所在地人民法院"}
+{"id": "q175", "question": "售后的沟通记录你们保存多久？", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "基础｜3 年，涉诉到终结后 2 年"}
+{"id": "q176", "question": "除了 12315，还能找哪些地方投诉？", "answerable": true, "relevant_docs": ["12-争议与升级处理"], "note": "基础｜市监局/消协/仲裁诉讼"}
+{"id": "q177", "question": "工单类型分哪几种？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜咨询退货换货维修投诉"}
+{"id": "q178", "question": "客服建单之前必须核实哪些信息？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜订单号/商品规格/签收时间/问题/诉求"}
+{"id": "q179", "question": "客户报的订单号和商品对不上，怎么处理？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜请客户确认，防家庭多人下单串单"}
+{"id": "q180", "question": "工单号是什么格式？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜TK+8 位日期+4 位流水"}
+{"id": "q181", "question": "工单优先级有哪几级？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜普通/加急/紧急"}
+{"id": "q182", "question": "紧急工单多久内必须响应？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜15 分钟"}
+{"id": "q183", "question": "什么情况算加急工单？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜多次催促/超两千元/称将投诉"}
+{"id": "q184", "question": "客服受理时能直接跟客户说可以退吗？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜不得直接承诺结果"}
+{"id": "q185", "question": "政策没写的情况，客服能自己解释吗？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜不得自行解释，升级主管"}
+{"id": "q186", "question": "退 80 块钱需要谁审批？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜一线可直接操作"}
+{"id": "q187", "question": "退 300 块谁批，多久批完？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜主管，4 小时"}
+{"id": "q188", "question": "退 1500 块要走到哪一级？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜经理，8 小时"}
+{"id": "q189", "question": "退 5000 块谁有这个权限？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜总监，24 小时"}
+{"id": "q190", "question": "同一个客户一个月内第三次申请退款，怎么处理？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜无论金额都交经理审批"}
+{"id": "q191", "question": "多个地址多个账号集中退款，要注意什么？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜交风控复核"}
+{"id": "q192", "question": "主管审批时要核对哪三项？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜计算依据/责任认定/重复退款"}
+{"id": "q193", "question": "审批一直超时会有什么后果？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜提醒上级，连续两次降级"}
+{"id": "q194", "question": "能不能私下转账给客户退款？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜禁止，必须系统内发起"}
+{"id": "q195", "question": "支付网关报错了，能再点一次提交吗？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜不得重复，先查原因"}
+{"id": "q196", "question": "工单结案前要检查哪几项？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜金额/凭证/客户确认"}
+{"id": "q197", "question": "已经结案的工单还能改吗？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜只读，需建关联工单"}
+{"id": "q198", "question": "质控每周抽检多少工单？", "answerable": true, "relevant_docs": ["13-客服售后操作手册"], "note": "基础｜10%"}
+{"id": "q199", "question": "PLUS 会员能转让给我家人用吗？", "answerable": false, "relevant_docs": [], "note": "不可答｜会员权益未涉及转让"}
+{"id": "q200", "question": "发票抬头能开成境外公司吗？", "answerable": false, "relevant_docs": [], "note": "不可答｜发票规则只讲普票专票信息要素"}
+{"id": "q201", "question": "退货能寄到澳门的地址吗？", "answerable": false, "relevant_docs": [], "note": "不可答｜政策未覆盖退货地址地域"}
+{"id": "q202", "question": "我在京东买的，能在你们这退吗？", "answerable": false, "relevant_docs": [], "note": "不可答｜跨平台"}
+{"id": "q203", "question": "你们客服电话是多少？", "answerable": false, "relevant_docs": [], "note": "不可答｜政策文本无联系方式"}
+{"id": "q204", "question": "明天 iPhone 会降到多少钱？", "answerable": false, "relevant_docs": [], "note": "不可答｜实时价格，政策未覆盖"}
+{"id": "q205", "question": "商家怎么入驻你们平台？", "answerable": false, "relevant_docs": [], "note": "不可答｜商家侧流程，语料只有消费者售后"}
+{"id": "q206", "question": "内部员工的退货走什么流程？", "answerable": false, "relevant_docs": [], "note": "不可答｜员工内购未覆盖"}
+{"id": "q207", "question": "帮我查下我的快递现在到哪了？", "answerable": false, "relevant_docs": [], "note": "不可答｜物流查询非政策问题"}
+{"id": "q208", "question": "退货上门取件的时候能顺便帮我回收旧手机吗？", "answerable": false, "relevant_docs": [], "note": "不可答｜以旧换新未覆盖"}
+{"id": "q209", "question": "商品能发货到台湾吗？", "answerable": false, "relevant_docs": [], "note": "不可答｜配送范围未覆盖"}
+{"id": "q210", "question": "你们的仓库在哪个城市？", "answerable": false, "relevant_docs": [], "note": "不可答｜仓配信息未覆盖"}
+{"id": "q211", "question": "退货需要交违约金吗？", "answerable": false, "relevant_docs": [], "note": "不可答｜语料只有定金规则，无违约金条款"}
+{"id": "q212", "question": "退货能指定用顺丰上门吗？", "answerable": false, "relevant_docs": [], "note": "不可答｜承运商选择未覆盖"}
+{"id": "q213", "question": "你们有线下门店可以直接退货吗？", "answerable": false, "relevant_docs": [], "note": "不可答｜线下渠道未覆盖"}
+{"id": "q214", "question": "我的账号被冻结了怎么解封？", "answerable": false, "relevant_docs": [], "note": "不可答｜账号问题不在售后政策内"}
+{"id": "q215", "question": "保修卡丢了还能免费修吗？", "answerable": false, "relevant_docs": [], "note": "不可答｜保修卡补办与凭证缺失未覆盖"}
+{"id": "q216", "question": "能开专用发票给我个人吗？", "answerable": false, "relevant_docs": [], "note": "不可答｜语料只写专票需完整信息，未回答个人能否开（词面易误命中 08）"}
+{"id": "q217", "question": "精神损失费怎么赔？", "answerable": false, "relevant_docs": [], "note": "不可答｜赔偿范围未覆盖"}
+{"id": "q218", "question": "能给我开张退货证明拿去单位报销吗？", "answerable": false, "relevant_docs": [], "note": "不可答｜语料只讲发票红冲，无退货证明"}
