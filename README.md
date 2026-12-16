@@ -149,6 +149,19 @@ BM25 靠词面匹配，`桃子` 对不上 `生鲜`，偶尔召不回正确文档
 
 ## 4. 快速开始
 
+### 三条命令跑起来（Docker）
+
+```bash
+cp .env.example .env              # 可选：填 key 接真模型；跳过这一步也能起，自动走剧本模型
+docker compose up --build         # 构建并起在 8011（数据落命名卷，删容器不丢挂起工单）
+curl -s localhost:8011/health     # {"ok":true,...}；浏览器开 http://127.0.0.1:8011/
+```
+
+`.env` 里 `RAG_EMBED` 留 `hash` 时不需要联网也不需要 key；改成 `openai` 并填 `RAG_EMBED_*`
+才会用真 embedding（首次启动要建一次索引，约 78 次 embedding 调用）。
+
+### 本机 Python 直接跑
+
 ```bash
 # 1) 装依赖（Python 3.11+）
 python -m venv .venv && source .venv/bin/activate
@@ -377,9 +390,10 @@ aftersale_copilot/
 scripts/loadtest.py 零依赖并发压测（吞吐 / P50 / P95 / P99）
 tests/             pytest：策略、工具、图、检索、接口、可观测
 frontend/          聊天界面（index.html + assets/），由 API 同源托管
-docs/              架构细节、评估方法、部署与生产化差距、可观测手册
+docs/              架构细节、评估方法、决策记录、badcase、部署与生产化差距、可观测手册、演示脚本
 data/              运行时产物（sqlite、索引），已 gitignore
 Dockerfile         非 root 镜像 + HEALTHCHECK
+docker-compose.yml 一条命令起服务：.env 可选、数据落命名卷
 .github/workflows  CI：ruff / selftest / pytest（双版本）+ 镜像冒烟 + tag 自动发布
 ```
 
@@ -409,6 +423,9 @@ Dockerfile         非 root 镜像 + HEALTHCHECK
 - [`docs/evaluation.md`](docs/evaluation.md) — gold set 怎么标、双 oracle 为什么必要、三轮迭代与 badcase 归因
 - [`docs/deployment.md`](docs/deployment.md) — 部署、并发、错误码翻译、监控点
 - [`docs/ops.md`](docs/ops.md) — 日志字段、指标目录与告警阈值、成本口径、降级策略、压测数据与瓶颈结论
+- [`docs/decisions.md`](docs/decisions.md) — 10 个技术决策的备选与否决理由（为什么用图不用 chain、为什么不上多 Agent、为什么 chunk=500…）
+- [`docs/badcase.md`](docs/badcase.md) — 7 个真实失败案例：症状 → 定位 → 修复 → 回归（含 2 个仍未闭环的）
+- [`docs/demo.md`](docs/demo.md) — 2 分钟演示脚本：每条命令说什么、时间怎么分配
 
 ## 10. 技术栈
 

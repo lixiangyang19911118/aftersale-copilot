@@ -1,0 +1,21 @@
+# 一条命令起服务：docker compose up --build
+#
+# - .env 不强制存在（required: false）：没有 .env 时自动降级成剧本模型（MOCK），
+#   离线也能把流程、审批、拒答跑通；放了 .env 就按里面的配置接真模型。
+# - 数据（sqlite checkpoint + 政策索引）落在命名卷里，容器删了挂起的工单还在。
+# - HEALTHCHECK 沿用镜像里的定义（打 /health）。
+services:
+  copilot:
+    build: .
+    image: aftersale-copilot:local
+    ports:
+      - "8011:8011"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - copilot-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  copilot-data:
